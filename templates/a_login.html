@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% set home_url=url_for('adm_p') %}{% set label='4. Admin Login' %}{% block body %}
+<div class="box" style="max-width:440px;margin:20px auto"><h2>Admin Login</h2><form method="POST"><div class="field"><label>Username</label><input name="username" required></div><div class="field"><label>Password</label><input type="password" name="password" required></div><button class="btn">Login</button></form></div>{% endblock %}

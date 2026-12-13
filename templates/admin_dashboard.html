@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}{{ academy.name }} - Admin Control Panel{% endblock %}
+{% block brand_url %}{{ url_for('admin_dashboard') }}{% endblock %}
+{% block brand_sub %}Admin Portal • Full Control{% endblock %}
+{% block nav_links %}
+  <a href="{{ url_for('home') }}" class="nav-btn" target="_blank">Student View</a>
+  <a href="{{ url_for('teacher_portal') }}" class="nav-btn" target="_blank">Teacher View</a>
+  <a href="{{ url_for('logout') }}" class="nav-btn red">Logout</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>Admin Profile & Password Settings</h2>
+  <form method="POST" action="{{ url_for('admin_dashboard') }}">
+    <input type="hidden" name="action" value="update_admin" />
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Admin Name</label>
+        <input type="text" name="admin_name" value="{{ admin_data.admin_name }}" required />
+      </div>
+      <div class="form-group">
+        <label>Admin Username</label>
+        <input type="text" name="username" value="{{ admin_data.username }}" required />
+      </div>
+      <div class="form-group">
+        <label>Set / Change Admin Password</label>
+        <input type="text" name="password" value="{{ admin_data.password }}" required />
+      </div>
+      <div class="form-group">
+        <label>Admin Contact</label>
+        <input type="text" name="contact" value="{{ admin_data.contact }}" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Admin Details / Notes</label>
+      <input type="text" name="notes" value="{{ admin_data.notes }}" />
+    </div>
+    <button type="submit" class="btn-gold">Save Admin Details & Password</button>
+  </form>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Set Teacher Username & Password</h2>
+    <form method="POST" action="{{ url_for('admin_dashboard') }}">
+      <input type="hidden" name="action" value="add_teacher" />
+      <div class="form-group">
+        <label>Teacher Name</label>
+        <input type="text" name="teacher_name" required />
+      </div>
+      <div class="form-group">
+        <label>Teacher Username</label>
+        <input type="text" name="t_username" required />
+      </div>
+      <div class="form-group">
+        <label>Teacher Password</label>
+        <input type="text" name="t_password" required />
+      </div>
+      <div class="form-group">
+        <label>Subject / Specialty</label>
+        <input type="text" name="subject_specialty" value="General" />
+      </div>
+      <button type="submit" class="btn-gold">Create Teacher Account</button>
+    </form>
+
+    <div style="overflow-x: auto; margin-top: 16px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Username</th>
+            <th>Password</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in teachers %}
+          <tr>
+            <td>{{ t.teacher_name }}</td>
+            <td>{{ t.username }}</td>
+            <td>{{ t.password }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin_dashboard') }}">
+                <input type="hidden" name="action" value="delete_teacher" />
+                <input type="hidden" name="teacher_id" value="{{ t.id }}" />
+                <button type="submit" class="btn-sm">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Set Student Roll Number</h2>
+    <form method="POST" action="{{ url_for('admin_dashboard') }}">
+      <input type="hidden" name="action" value="add_student" />
+      <div class="form-group">
+        <label>Assign Roll Number</label>
+        <input type="text" name="roll_number" required />
+      </div>
+      <div class="form-group">
+        <label>Student Name</label>
+        <input type="text" name="full_name" required />
+      </div>
+      <div class="form-group">
+        <label>Father's Name</label>
+        <input type="text" name="father_name" required />
+      </div>
+      <div class="form-group">
+        <label>Class</label>
+        <select name="student_class" required>
+          {% for c in classes %}
+            <option value="{{ c }}">{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Phone</label>
+        <input type="text" name="phone" />
+      </div>
+      <button type="submit" class="btn-gold">Save Student & Roll No</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Manage Students & Roll Numbers</h2>
+  <div style="overflow-x: auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Current Roll No</th>
+          <th>Student Name</th>
+          <th>Class</th>
+          <th>Update Roll No</th>
+          <th>Remove</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in students %}
+        <tr>
+          <td><strong>{{ s.roll_number }}</strong></td>
+          <td>{{ s.full_name }} ({{ s.father_name }})</td>
+          <td>{{ s.student_class }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('admin_dashboard') }}" class="inline-form">
+              <input type="hidden" name="action" value="update_roll" />
+              <input type="hidden" name="student_id" value="{{ s.id }}" />
+              <input type="text" name="new_roll" placeholder="New Roll No" required />
+              <button type="submit" class="btn-sm">Update</button>
+            </form>
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('admin_dashboard') }}">
+              <input type="hidden" name="action" value="delete_student" />
+              <input type="hidden" name="student_id" value="{{ s.id }}" />
+              <button type="submit" class="btn-sm">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

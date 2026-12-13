@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ academy.name }} - Result Card{% endblock %}
+{% block brand_sub %}Student Portal • Result Card{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>Student Result Card Lookup</h2>
+  <form method="GET" action="{{ url_for('result_card') }}" class="inline-form" style="flex-wrap: wrap;">
+    <input type="text" name="roll_number" value="{{ roll_query }}" placeholder="Enter Roll Number" style="flex: 1; min-width: 200px; padding: 10px;" required />
+    <button type="submit" class="btn-gold" style="width: auto; padding: 10px 22px;">Search Result</button>
+  </form>
+</div>
+
+{% if student %}
+<div class="card">
+  <h2>Official Result Card — {{ academy.name }}</h2>
+  <div class="meta-strip" style="margin-bottom: 18px;">
+    <div class="meta-item"><strong>Roll Number</strong>{{ student.roll_number }}</div>
+    <div class="meta-item"><strong>Student Name</strong>{{ student.full_name }}</div>
+    <div class="meta-item"><strong>Father Name</strong>{{ student.father_name }}</div>
+    <div class="meta-item"><strong>Class</strong>{{ student.student_class }}</div>
+  </div>
+
+  {% if marks_rows %}
+  <div style="overflow-x: auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Subject Name</th>
+          <th>Total Marks</th>
+          <th>Obtained Marks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in marks_rows %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ row.subject_name }}</td>
+          <td>{{ row.total_marks }}</td>
+          <td><strong>{{ row.obtained_marks }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="meta-strip" style="margin-top: 18px;">
+    <div class="meta-item"><strong>Total Marks</strong>{{ total_max }}</div>
+    <div class="meta-item"><strong>Obtained Marks</strong>{{ total_got }}</div>
+    <div class="meta-item"><strong>Percentage</strong>{{ percentage }}%</div>
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted);">No marks have been entered yet for Roll Number {{ student.roll_number }}.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

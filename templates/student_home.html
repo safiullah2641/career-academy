@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ academy.name }} - Admissions{% endblock %}
+{% block brand_sub %}Student Portal • Admissions{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1>{{ academy.name }}</h1>
+  <p>Admissions Open for Matric, Inter (F.Sc, I.C.S, I.Com, F.A) & ADP (B.A, B.Com).</p>
+  <div class="meta-strip">
+    <div class="meta-item"><strong>Location</strong>{{ academy.location }}</div>
+    <div class="meta-item"><strong>Timings</strong>{{ academy.timings }}</div>
+    <div class="meta-item"><strong>Email</strong>{{ academy.email }}</div>
+    <div class="meta-item"><strong>Socials</strong>FB: {{ academy.facebook }} | IG: {{ academy.instagram }}</div>
+  </div>
+</section>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Student Admission Form</h2>
+    <form method="POST" action="{{ url_for('admission') }}">
+      <div class="form-group">
+        <label>Roll Number</label>
+        <input type="text" name="roll_number" placeholder="e.g. 596126" required />
+      </div>
+      <div class="form-group">
+        <label>Student Full Name</label>
+        <input type="text" name="full_name" placeholder="Enter student name" required />
+      </div>
+      <div class="form-group">
+        <label>Father's Name</label>
+        <input type="text" name="father_name" placeholder="Enter father's name" required />
+      </div>
+      <div class="form-group">
+        <label>Class / Program</label>
+        <select name="student_class" required>
+          <option value="">-- Select Class --</option>
+          {% for c in classes %}
+            <option value="{{ c }}">{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Contact Number</label>
+        <input type="text" name="phone" placeholder="03xx-xxxxxxx" required />
+      </div>
+      <button type="submit" class="btn-gold">Submit Admission Form</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Check Student Result Card</h2>
+    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 16px;">
+      Enter your assigned Roll Number to view your subject-wise marks, total marks, and percentage.
+    </p>
+    <form method="GET" action="{{ url_for('result_card') }}">
+      <div class="form-group">
+        <label>Roll Number</label>
+        <input type="text" name="roll_number" placeholder="Enter Roll Number" required />
+      </div>
+      <button type="submit" class="btn-gold">Open Result Card</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
