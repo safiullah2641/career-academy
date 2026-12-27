@@ -1,89 +1,296 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin Portal - Career Academy</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f9; color: #222; }
-    header { background: #1b365d; color: #fff; padding: 16px; display: flex; justify-content: space-between; align-items: center; }
-    header a { color: #fff; text-decoration: none; background: #c0392b; padding: 6px 12px; border-radius: 4px; }
-    .container { max-width: 850px; margin: 20px auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
-    .box { border: 1px solid #ddd; padding: 15px; border-radius: 6px; margin-bottom: 20px; }
-    input, button { width: 100%; padding: 10px; margin: 6px 0; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
-    button { background: #1b365d; color: #fff; border: none; font-weight: bold; cursor: pointer; }
-    .msg { background: #eafaf1; border-left: 4px solid #2ecc71; padding: 10px; margin-bottom: 12px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel | Career Academy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
-  <header>
-    <h2>Career Academy - Admin</h2>
-    <div>
-      <a href="/" style="background:#27496d; margin-right:6px;">Home</a>
-      {% if logged_in %}<a href="/admin/logout">Logout</a>{% endif %}
-    </div>
-  </header>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+    <nav class="bg-slate-950 border-b border-slate-800 px-5 py-4 flex justify-between items-center">
+        <div>
+            <h1 class="font-extrabold text-lg text-amber-400">ADMIN CONTROL PANEL</h1>
+            <p class="text-xs text-slate-400">Students Progress, Weak Subjects, Teachers & Admissions</p>
+        </div>
+        <div class="flex gap-2 text-xs font-bold">
+            <a href="/" class="bg-slate-800 px-3 py-2 rounded-lg">Home</a>
+            {% if logged_in %}
+            <a href="/admin/logout" class="bg-rose-700 px-3 py-2 rounded-lg">Logout</a>
+            {% endif %}
+        </div>
+    </nav>
 
-  <div class="container">
-    {% with messages = get_flashed_messages() %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        {% for m in messages %}
-          <div class="msg">{{ m }}</div>
+        {% for cat, msg in messages %}
+        <div class="{{ 'bg-emerald-700' if cat == 'success' else 'bg-rose-700' }} text-white text-center py-2.5 px-4 text-sm font-semibold">{{ msg }}</div>
         {% endfor %}
       {% endif %}
     {% endwith %}
 
-    {% if not logged_in %}
-      <div class="box">
-        <h3>Admin Login</h3>
-        <form method="POST" action="/admin">
-          <input type="password" name="password" placeholder="Enter Admin Password" required>
-          <button type="submit">Login</button>
-        </form>
-      </div>
+    {% if needs_setup %}
+    <div class="max-w-sm mx-auto px-4 py-16">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-7 shadow-xl">
+            <h2 class="text-xl font-extrabold text-amber-400 mb-2 text-center">Set Admin Password</h2>
+            <p class="text-xs text-slate-400 mb-5 text-center">Apna admin password set karein</p>
+            <form method="POST" class="space-y-4">
+                <input type="hidden" name="form_type" value="set_admin_password">
+                <input type="password" name="new_password" placeholder="Create Password" required class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-white">
+                <input type="password" name="confirm_password" placeholder="Confirm Password" required class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-white">
+                <button type="submit" class="w-full bg-amber-500 text-slate-950 font-extrabold py-3 rounded-xl">Save Admin Password</button>
+            </form>
+        </div>
+    </div>
+    {% elif not logged_in %}
+    <div class="max-w-sm mx-auto px-4 py-16">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-7 shadow-xl">
+            <h2 class="text-xl font-extrabold text-amber-400 mb-2 text-center">Admin Login</h2>
+            <form method="POST" class="space-y-4">
+                <input type="hidden" name="form_type" value="admin_login">
+                <input type="password" name="password" placeholder="Password" required class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-white">
+                <button type="submit" class="w-full bg-amber-500 text-slate-950 font-extrabold py-3 rounded-xl">Unlock</button>
+            </form>
+        </div>
+    </div>
     {% else %}
-      <div class="box">
-        <h3>Change Admin Password</h3>
-        <form method="POST" action="/admin/change-password">
-          <input type="password" name="current_password" placeholder="Current Password" required>
-          <input type="password" name="new_password" placeholder="New Password (min 4 chars)" required>
-          <input type="password" name="confirm_password" placeholder="Confirm New Password" required>
-          <button type="submit">Update Password</button>
-        </form>
-      </div>
+    <div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
 
-      <div class="box">
-        <h3>Add Student Test Result</h3>
-        <form method="POST" action="/admin/add-result">
-          <input type="text" name="roll_no" placeholder="Student Roll Number" required>
-          <input type="text" name="subject" placeholder="Subject (e.g. Chemistry, Computer)" required>
-          <input type="number" name="obtained" placeholder="Obtained Marks" required>
-          <input type="number" name="total" placeholder="Total Marks" required>
-          <button type="submit">Save Result</button>
-        </form>
-      </div>
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
+            <h2 class="text-xl font-extrabold text-amber-400 mb-4">Students Details, Progress & Weak Subjects</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-950 text-slate-300">
+                        <tr>
+                            <th class="p-3">Roll No</th>
+                            <th class="p-3">Name</th>
+                            <th class="p-3">Father</th>
+                            <th class="p-3">Program</th>
+                            <th class="p-3">Phone</th>
+                            <th class="p-3">Marks</th>
+                            <th class="p-3">%</th>
+                            <th class="p-3">Needs Extra Focus</th>
+                            <th class="p-3">Remove</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in student_reports %}
+                        <tr class="border-b border-slate-700">
+                            <td class="p-3 font-bold text-amber-300">{{ s.roll_no }}</td>
+                            <td class="p-3 font-semibold">{{ s.name }}</td>
+                            <td class="p-3 text-slate-300">{{ s.father_name }}</td>
+                            <td class="p-3 text-slate-300">{{ s.program }}</td>
+                            <td class="p-3 text-slate-300">{{ s.phone }}</td>
+                            <td class="p-3">{{ s.obtained }} / {{ s.total }} ({{ s.tests_count }})</td>
+                            <td class="p-3 font-bold">{{ s.percentage }}%</td>
+                            <td class="p-3 text-xs font-bold {{ 'text-rose-400' if s.weak_books != 'None' else 'text-emerald-400' }}">{{ s.weak_books }}</td>
+                            <td class="p-3">
+                                <form method="POST" onsubmit="return confirm('Remove this student?');">
+                                    <input type="hidden" name="action" value="remove_student">
+                                    <input type="hidden" name="roll_no" value="{{ s.roll_no }}">
+                                    <button class="bg-rose-700 text-white text-xs font-bold px-2.5 py-1 rounded">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
 
-      <div class="box">
-        <h3>Students & Progress</h3>
-        <table>
-          <tr><th>Roll No</th><th>Name</th><th>Class</th><th>Marks</th><th>%</th><th>Status</th></tr>
-          {% for p in progress_list %}
-            <tr>
-              <td>{{ p['roll_no'] }}</td>
-              <td>{{ p['name'] }}</td>
-              <td>{{ p['program'] }}</td>
-              <td>{{ p['obtained'] }}/{{ p['total'] }}</td>
-              <td>{{ p['percentage'] }}%</td>
-              <td>{{ p['status'] }}</td>
-            </tr>
-          {% else %}
-            <tr><td colspan="6">Abhi koi student admission nahi hua.</td></tr>
-          {% endfor %}
-        </table>
-      </div>
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
+            <h2 class="text-xl font-extrabold text-indigo-300 mb-4">Teachers Accounts (Username & Password)</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-950 text-slate-300">
+                        <tr>
+                            <th class="p-3">Teacher Name</th>
+                            <th class="p-3">Book / Subject</th>
+                            <th class="p-3">Username</th>
+                            <th class="p-3">Password</th>
+                            <th class="p-3">Remove</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in teachers %}
+                        <tr class="border-b border-slate-700">
+                            <td class="p-3 font-bold">{{ t.name }}</td>
+                            <td class="p-3 text-indigo-300 font-semibold">{{ t.subject }}</td>
+                            <td class="p-3 font-mono text-amber-300">{{ t.username }}</td>
+                            <td class="p-3 font-mono text-emerald-300">{{ t.password_plain }}</td>
+                            <td class="p-3">
+                                <form method="POST" onsubmit="return confirm('Remove this teacher?');">
+                                    <input type="hidden" name="action" value="remove_teacher">
+                                    <input type="hidden" name="teacher_id" value="{{ t.id }}">
+                                    <button class="bg-rose-700 text-white text-xs font-bold px-2.5 py-1 rounded">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-6">
+            <div id="student-entry-box" class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
+                <h3 class="text-lg font-bold text-amber-400 mb-1">Assign Roll No / Add Student</h3>
+                <p id="filling-note" class="hidden text-xs text-emerald-400 font-bold mb-3">Admission inquiry details filled! Roll No enter kar ke Save dabayein.</p>
+                <form method="POST" class="space-y-3">
+                    <input type="hidden" name="action" value="add_student">
+                    <input id="stu-adm-id" type="hidden" name="from_adm_id" value="">
+                    <input id="stu-roll-input" type="text" name="roll_no" placeholder="Set Roll No (e.g. 101)" required class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                    <input id="stu-name-input" type="text" name="name" placeholder="Student Name" required class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                    <input id="stu-father-input" type="text" name="father_name" placeholder="Father Name" required class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                    <input id="stu-phone-input" type="text" name="phone" placeholder="Phone Number" class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                    <select id="stu-program-select" name="program" class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                        <option value="Matric (Science)">Matric (Science)</option>
+                        <option value="Matric (Arts)">Matric (Arts)</option>
+                        <option value="F.Sc Pre-Medical">F.Sc Pre-Medical</option>
+                        <option value="F.Sc Pre-Engineering">F.Sc Pre-Engineering</option>
+                        <option value="I.C.S">I.C.S</option>
+                        <option value="I.Com">I.Com</option>
+                        <option value="F.A">F.A</option>
+                        <option value="ADP (B.A / B.Com)">ADP (B.A / B.Com)</option>
+                    </select>
+                    <button type="submit" class="bg-amber-500 text-slate-950 font-bold px-4 py-2 rounded-lg text-sm">Save Roll No & Student</button>
+                </form>
+            </div>
+
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
+                <h3 class="text-lg font-bold text-indigo-300 mb-3">Add Teacher & Set Password</h3>
+                <form method="POST" class="space-y-3">
+                    <input type="hidden" name="action" value="add_teacher">
+                    <input type="text" name="t_name" placeholder="Teacher Name" required class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                    <input type="text" name="t_subject" placeholder="Book / Subject" required class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                    <input type="text" name="t_user" placeholder="Teacher Username" required class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                    <input type="text" name="t_pass" placeholder="Set Teacher Password" required class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                    <button type="submit" class="bg-indigo-600 text-white font-bold px-4 py-2 rounded-lg text-sm">Create Teacher</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 space-y-4">
+            <h3 class="text-lg font-bold text-white">Add / Manage Test Records</h3>
+            <form method="POST" class="grid sm:grid-cols-5 gap-3">
+                <input type="hidden" name="action" value="admin_add_test">
+                <input type="text" name="roll_no" placeholder="Roll No" required class="p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                <input type="text" name="subject" placeholder="Subject" required class="p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                <input type="text" name="test_title" placeholder="Test Name" required class="p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                <input type="number" step="0.5" name="obtained_marks" placeholder="Obtained" required class="p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                <input type="number" step="0.5" name="total_marks" placeholder="Total" required class="p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
+                <button type="submit" class="sm:col-span-5 bg-emerald-600 text-white font-bold py-2 rounded-lg text-sm">Add Test Record</button>
+            </form>
+            <div class="space-y-2 text-sm pt-2">
+                {% for r in all_tests %}
+                <div class="flex justify-between items-center bg-slate-900 px-3 py-2 rounded-lg">
+                    <span>Roll <strong>{{ r.roll_no }}</strong> • {{ r.subject }} ({{ r.test_title }}) — <strong>{{ r.obtained_marks }}/{{ r.total_marks }}</strong></span>
+                    <form method="POST">
+                        <input type="hidden" name="action" value="delete_test">
+                        <input type="hidden" name="id" value="{{ r.id }}">
+                        <button class="text-rose-400 text-xs font-bold">Delete</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-6">
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+                <h3 class="font-bold text-amber-400 mb-1">Admission Inquiries ({{ admissions|length }})</h3>
+                <p class="text-[11px] text-slate-400 mb-3">Tap any inquiry to move details to Student Entry</p>
+                <div class="space-y-2 text-xs">
+                    {% for a in admissions %}
+                    <div class="bg-slate-900 p-3 rounded-lg border border-slate-700 space-y-2">
+                        <div onclick="fillStudentFromAdmission({{ a.id }}, {{ a.student_name|tojson }}, {{ a.father_name|tojson }}, {{ a.program|tojson }}, {{ a.phone|tojson }})"
+                             class="cursor-pointer hover:text-amber-300">
+                            <div class="font-bold text-white">{{ a.student_name }} ({{ a.program }})</div>
+                            <div class="text-slate-400">Father: {{ a.father_name }} • {{ a.phone }}</div>
+                            <div class="text-[11px] text-amber-400 font-bold mt-1">Tap to fill Student Entry ↑</div>
+                        </div>
+                        <form method="POST">
+                            <input type="hidden" name="action" value="delete_admission">
+                            <input type="hidden" name="adm_id" value="{{ a.id }}">
+                            <button class="text-rose-400 text-[11px] font-bold">Delete Inquiry</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+                <h3 class="font-bold text-amber-400 mb-3">Announcements</h3>
+                <form method="POST" class="space-y-2 mb-3">
+                    <input type="hidden" name="action" value="add_announcement">
+                    <input type="text" name="title" placeholder="Title" required class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-xs">
+                    <input type="text" name="details" placeholder="Details" required class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-xs">
+                    <button class="bg-amber-500 text-slate-950 font-bold px-3 py-1.5 rounded text-xs">Post</button>
+                </form>
+                <div class="space-y-1.5 text-xs">
+                    {% for item in announcements %}
+                    <div class="flex justify-between items-center bg-slate-900 p-2 rounded">
+                        <span>{{ item.title }}</span>
+                        <form method="POST">
+                            <input type="hidden" name="action" value="delete_announcement">
+                            <input type="hidden" name="id" value="{{ item.id }}">
+                            <button class="text-rose-400 font-bold">Del</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+                <h3 class="font-bold text-amber-400 mb-3">Study Notes</h3>
+                <form method="POST" class="space-y-2 mb-3">
+                    <input type="hidden" name="action" value="add_note">
+                    <input type="text" name="class_name" placeholder="Class" required class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-xs">
+                    <input type="text" name="subject" placeholder="Subject" required class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-xs">
+                    <input type="text" name="title" placeholder="Topic" required class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-xs">
+                    <input type="url" name="link" placeholder="Link (https://...)" required class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-xs">
+                    <button class="bg-amber-500 text-slate-950 font-bold px-3 py-1.5 rounded text-xs">Add</button>
+                </form>
+                <div class="space-y-1.5 text-xs">
+                    {% for n in notes %}
+                    <div class="flex justify-between items-center bg-slate-900 p-2 rounded">
+                        <span>{{ n.title }}</span>
+                        <form method="POST">
+                            <input type="hidden" name="action" value="delete_note">
+                            <input type="hidden" name="id" value="{{ n.id }}">
+                            <button class="text-rose-400 font-bold">Del</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
     {% endif %}
-  </div>
+
+    <script>
+        function fillStudentFromAdmission(admId, name, fatherName, program, phone) {
+            document.getElementById('stu-adm-id').value = admId || '';
+            document.getElementById('stu-name-input').value = name || '';
+            document.getElementById('stu-father-input').value = fatherName || '';
+            document.getElementById('stu-phone-input').value = phone || '';
+
+            const progEl = document.getElementById('stu-program-select');
+            if (progEl && program) {
+                for (let i = 0; i < progEl.options.length; i++) {
+                    if (progEl.options[i].value === program) {
+                        progEl.selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+            const noteEl = document.getElementById('filling-note');
+            if (noteEl) noteEl.classList.remove('hidden');
+
+            const boxEl = document.getElementById('student-entry-box');
+            if (boxEl) boxEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            const rollEl = document.getElementById('stu-roll-input');
+            if (rollEl) rollEl.focus();
+        }
+    </script>
 </body>
 </html>
