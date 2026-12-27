@@ -1,3 +1,4 @@
+import os
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 import sqlite3
 from datetime import datetime
@@ -7,7 +8,8 @@ app = Flask(__name__)
 app.secret_key = "career_academy_final_clean_2026"
 
 def get_db():
-    conn = sqlite3.connect("academy.db")
+    db_path = os.path.join("/tmp", "academy.db") if os.environ.get("VERCEL") else "academy.db"
+    conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -91,7 +93,10 @@ def safe_float(val, default=-1.0):
     except (TypeError, ValueError):
         return default
 
-init_db()
+try:
+    init_db()
+except Exception as e:
+    print('DB init warning:', e)
 
 @app.route("/", methods=["GET", "POST"])
 def home():
