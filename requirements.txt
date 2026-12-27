@@ -1,9 +1,1 @@
-blinker==1.9.0
-click==8.5.1
-Flask==3.1.3
-itsdangerous==2.2.0
-Jinja2==3.1.6
-MarkupSafe==3.0.4
-numpy @ file:///home/builder/.termux-build/python-numpy/src/dist/numpy-2.5.5-cp314-cp314-android_arm.whl#sha256=b127c6d02282a24965df052e1872aff746c9358d65b33395bb7dd88a5e5f3b83
-pillow @ file:///home/builder/.termux-build/python-pillow/src
-Werkzeug==3.1.9
+Flask
