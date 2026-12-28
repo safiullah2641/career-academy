@@ -517,8 +517,9 @@ def admin_portal():
     announcements = conn.execute("SELECT * FROM announcements ORDER BY id DESC").fetchall()
     notes = conn.execute("SELECT * FROM notes ORDER BY id DESC").fetchall()
 
-    student_reports = []
-    for s in studentsflask
-werkzeug
-psycopg2-binary
-gunicorn
+    520     student_reports = []
+521     for s in studentsflask
+522 rkzeug
+523 ycopg2-binary
+524 nicorn
+
