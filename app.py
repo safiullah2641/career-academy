@@ -1,17 +1,92 @@
 import os
-from flask import Flask, render_template, request, redirect, url_for, session, flash
-import sqlite3
+import re
 from datetime import datetime
+from flask import Flask, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+USE_POSTGRES = bool(DATABASE_URL)
+
+if USE_POSTGRES:
+    import psycopg2
+    from psycopg2 import IntegrityError as PgIntegrityError
+    from psycopg2.extras import RealDictCursor
+else:
+    import sqlite3
+    from sqlite3 import IntegrityError as PgIntegrityError
+
 app = Flask(__name__)
-app.secret_key = "career_academy_final_clean_2026"
+app.secret_key = os.environ.get("SECRET_KEY", "career_academy_final_clean_2026")
+
+
+class DictRow(dict):
+    """Allows both row['col'] and row[0] access."""
+    def __init__(self, mapping):
+        super().__init__(mapping)
+        self._values = list(mapping.values())
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return super().__getitem__(key)
+
+
+class PgCursorWrapper:
+    def __init__(self, cur):
+        self._cur = cur
+
+    def execute(self, query, params=()):
+        sql = query.replace("?", "%s")
+        sql = re.sub(
+            r"\bid INTEGER PRIMARY KEY AUTOINCREMENT\b",
+            "id SERIAL PRIMARY KEY",
+            sql,
+            flags=re.IGNORECASE,
+        )
+        sql = re.sub(r"\bREAL\b", "DOUBLE PRECISION", sql, flags=re.IGNORECASE)
+        self._cur.execute(sql, params)
+        return self
+
+    def fetchone(self):
+        row = self._cur.fetchone()
+        if row is None:
+            return None
+        return DictRow(row)
+
+    def fetchall(self):
+        return [DictRow(r) for r in self._cur.fetchall()]
+
+
+class PgConnWrapper:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def cursor(self):
+        return PgCursorWrapper(self._conn.cursor(cursor_factory=RealDictCursor))
+
+    def execute(self, query, params=()):
+        cur = self.cursor()
+        return cur.execute(query, params)
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
 
 def get_db():
+    if USE_POSTGRES:
+        conn = psycopg2.connect(DATABASE_URL, sslmode="require")
+        return PgConnWrapper(conn)
     db_path = os.path.join("/tmp", "academy.db") if os.environ.get("VERCEL") else "academy.db"
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     return conn
+
 
 def init_db():
     conn = get_db()
@@ -74,7 +149,7 @@ def init_db():
         teacher_name TEXT NOT NULL
     )""")
 
-    if c.execute("SELECT COUNT(*) FROM announcements").fetchone()[0] == 0:
+    if c.execute("SELECT COUNT(*) AS cnt FROM announcements").fetchone()["cnt"] == 0:
         c.execute(
             "INSERT INTO announcements (title, details, date_posted) VALUES (?, ?, ?)",
             (
@@ -87,16 +162,19 @@ def init_db():
     conn.commit()
     conn.close()
 
+
 def safe_float(val, default=-1.0):
     try:
         return float(val)
     except (TypeError, ValueError):
         return default
 
+
 try:
     init_db()
 except Exception as e:
-    print('DB init warning:', e)
+    print("DB init warning:", e)
+
 
 @app.route("/", methods=["GET", "POST"])
 def home():
@@ -183,6 +261,7 @@ def home():
         weak_subjects=weak_subjects,
     )
 
+
 @app.route("/teacher", methods=["GET", "POST"])
 def teacher_portal():
     conn = get_db()
@@ -244,11 +323,13 @@ def teacher_portal():
         my_tests=my_tests,
     )
 
+
 @app.route("/teacher/logout")
 def teacher_logout():
     for k in ["t_id", "t_name", "t_subject"]:
         session.pop(k, None)
     return redirect(url_for("teacher_portal"))
+
 
 @app.route("/admin", methods=["GET", "POST"])
 def admin_portal():
@@ -349,7 +430,8 @@ def admin_portal():
                     )
                     conn.commit()
                     flash(f"Teacher '{t_name}' ({t_subject}) add ho gaya.", "success")
-                except sqlite3.IntegrityError:
+                except PgIntegrityError:
+                    conn.rollback()
                     flash("Yeh teacher username pehle se mojood hai.", "error")
             else:
                 flash("Teacher ki sab details darj karein.", "error")
@@ -436,59 +518,7 @@ def admin_portal():
     notes = conn.execute("SELECT * FROM notes ORDER BY id DESC").fetchall()
 
     student_reports = []
-    for s in students:
-        rno = s["roll_no"]
-        s_tests = [t for t in all_tests if t["roll_no"] == rno]
-        subj_totals = {}
-        for t in s_tests:
-            sn = t["subject"]
-            if sn not in subj_totals:
-                subj_totals[sn] = {"obt": 0.0, "max": 0.0}
-            subj_totals[sn]["obt"] += t["obtained_marks"]
-            subj_totals[sn]["max"] += t["total_marks"]
-
-        weak_books = []
-        for sn, d in subj_totals.items():
-            if d["max"] > 0 and (d["obt"] / d["max"]) * 100 < 60:
-                weak_books.append(f"{sn} ({round((d['obt']/d['max'])*100, 1)}%)")
-
-        if s_tests:
-            obt = sum(x["obtained_marks"] for x in s_tests)
-            mx = sum(x["total_marks"] for x in s_tests)
-            pct = round((obt / mx) * 100, 1) if mx > 0 else 0.0
-        else:
-            obt, mx, pct = 0.0, 0.0, 0.0
-
-        student_reports.append({
-            "roll_no": rno,
-            "name": s["name"],
-            "father_name": s["father_name"],
-            "program": s["program"],
-            "phone": s["phone"],
-            "tests_count": len(s_tests),
-            "obtained": obt,
-            "total": mx,
-            "percentage": pct,
-            "weak_books": ", ".join(weak_books) if weak_books else "None",
-        })
-
-    conn.close()
-    return render_template(
-        "admin.html",
-        needs_setup=False,
-        logged_in=True,
-        student_reports=student_reports,
-        teachers=teachers,
-        all_tests=all_tests,
-        admissions=admissions,
-        announcements=announcements,
-        notes=notes,
-    )
-
-@app.route("/admin/logout")
-def admin_logout():
-    session.pop("admin_ok", None)
-    return redirect(url_for("admin_portal"))
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=False)
+    for s in studentsflask
+werkzeug
+psycopg2-binary
+gunicorn
