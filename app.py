@@ -36,6 +36,31 @@ PROGRAMS = [
 NOTE_CLASSES = ["9th", "10th", "1st Year", "2nd Year", "ADP"]
 
 
+# Har class ki alag roll number line
+ROLL_SERIES = {
+    "9th": (1001, 1999),
+    "10th": (2640, 2999),
+    "1st Year": (3001, 3999),
+    "2nd Year": (4001, 4999),
+    "ADP": (5001, 5999),
+}
+
+
+def class_group(program):
+    for group in ROLL_SERIES:
+        if program.startswith(group):
+            return group
+    return "Other"
+
+
+def next_roll_numbers(rolls):
+    taken = [int(r) for r in rolls if r.isdecimal()]
+    result = {}
+    for group, (start, end) in ROLL_SERIES.items():
+        result[group] = max((r for r in taken if start <= r <= end), default=start - 1) + 1
+    return result
+
+
 def whatsapp_number(phone):
     digits = re.sub(r"[^0-9]", "", phone or "")
     if digits.startswith("0092"):
@@ -737,14 +762,18 @@ def admin_portal():
         reverse=True,
     )[:5]
 
-    numeric_rolls = [int(s["roll_no"]) for s in students if s["roll_no"].isdecimal()]
-    next_roll = max(numeric_rolls) + 1 if numeric_rolls else 101
+    next_rolls = next_roll_numbers([s["roll_no"] for s in students])
+    order = list(ROLL_SERIES) + ["Other"]
+    for r in student_reports:
+        r["group"] = class_group(r["program"])
+    student_reports.sort(key=lambda r: (order.index(r["group"]), r["roll_no"].zfill(8)))
+    roll_by_program = {p: next_rolls[class_group(p)] for p in PROGRAMS}
 
     return render_template(
         "admin.html",
         needs_setup=False,
         logged_in=True,
-        next_roll=next_roll,
+        roll_by_program=roll_by_program,
         top_students=top_students,
         student_reports=student_reports,
         teachers=teachers,
