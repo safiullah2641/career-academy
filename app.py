@@ -257,6 +257,17 @@ def before_any_request():
     ensure_db()
 
 
+@app.before_request
+def portal_by_domain():
+    # A domain such as academy-teacher.vercel.app opens its own portal directly
+    name = request.host.split(".")[0].lower()
+    if request.method == "GET" and request.path == "/":
+        if "teacher" in name:
+            return redirect(url_for("teacher_portal"))
+        if "admin" in name:
+            return redirect(url_for("admin_portal"))
+
+
 @app.route("/", methods=["GET", "POST"])
 def home():
     active_tab = request.args.get("tab", "admission")
