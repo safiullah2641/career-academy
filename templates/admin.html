@@ -5,6 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel | Career Academy</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      :root{--board:#132a52;--paper:#f4f6fb;--card:#ffffff;--ink:#17202f;--muted:#5b6578;--line:#d6ddea;--sun:#f2b705;--red:#b83a3a}
+      body{background:var(--paper)!important;color:var(--ink)!important;font-family:"Hind",system-ui,sans-serif}
+      h1,h2,h3{font-family:"Zilla Slab",Georgia,serif;letter-spacing:0}
+      body nav{background:var(--board)!important;border-bottom:5px solid var(--sun)!important;padding:18px 20px}
+      body nav h1{color:#fff!important;font-size:1.35rem} body nav p{color:#cbd8f0!important} body nav a{color:#fff!important}
+      body .bg-slate-800{background:var(--card)!important;border-color:var(--line)!important;box-shadow:0 6px 18px rgba(19,42,82,.07)}
+      body nav .bg-slate-800{background:rgba(255,255,255,.16)!important;box-shadow:none}
+      body .bg-slate-900{background:#f7f9fd!important;border-color:var(--line)!important;color:var(--ink)!important}
+      body thead{background:var(--board)!important} body thead th{color:#fff!important;white-space:nowrap}
+      body tbody tr{border-color:var(--line)!important} body tbody tr:nth-child(even){background:#f7f9fd}
+      body h2,body h3{color:var(--board)!important;border-left:5px solid var(--sun);padding-left:10px;text-align:left}
+      body .text-white,body .text-slate-300{color:var(--ink)!important} body .text-slate-400{color:var(--muted)!important}
+      body .text-amber-300,body .text-amber-400,body .text-indigo-300{color:var(--board)!important}
+      body .text-emerald-300,body .text-emerald-400{color:#14805e!important} body .text-rose-400{color:var(--red)!important}
+      body input,body select{background:#fff!important;color:var(--ink)!important;border:1.5px solid var(--line)!important;min-height:44px;font-size:16px!important}
+      body input:focus,body select:focus{outline:3px solid var(--sun);border-color:var(--board)!important}
+      body button.bg-amber-500,body button.bg-indigo-600,body button.bg-emerald-600{background:var(--board)!important;color:#fff!important;min-height:44px;border-radius:10px;padding-left:18px;padding-right:18px}
+      body button.bg-rose-700,body a.bg-rose-700,body div.bg-rose-700{background:var(--red)!important;color:#fff!important}
+      body div.bg-emerald-700{background:#14805e!important;color:#fff!important}
+    </style>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;600;700&family=Zilla+Slab:wght@600;700&display=swap">
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen">
     <nav class="bg-slate-950 border-b border-slate-800 px-5 py-4 flex justify-between items-center">
@@ -98,7 +120,7 @@
         </div>
 
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
-            <h2 class="text-xl font-extrabold text-indigo-300 mb-4">Teachers Accounts (Username & Password)</h2>
+            <h2 class="text-xl font-extrabold text-indigo-300 mb-4">Teachers Accounts</h2>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-left">
                     <thead class="bg-slate-950 text-slate-300">
@@ -106,7 +128,6 @@
                             <th class="p-3">Teacher Name</th>
                             <th class="p-3">Book / Subject</th>
                             <th class="p-3">Username</th>
-                            <th class="p-3">Password</th>
                             <th class="p-3">Remove</th>
                         </tr>
                     </thead>
@@ -116,7 +137,6 @@
                             <td class="p-3 font-bold">{{ t.name }}</td>
                             <td class="p-3 text-indigo-300 font-semibold">{{ t.subject }}</td>
                             <td class="p-3 font-mono text-amber-300">{{ t.username }}</td>
-                            <td class="p-3 font-mono text-emerald-300">{{ t.password_plain }}</td>
                             <td class="p-3">
                                 <form method="POST" onsubmit="return confirm('Remove this teacher?');">
                                     <input type="hidden" name="action" value="remove_teacher">
