@@ -1,5 +1,6 @@
 import csv
 import io
+import math
 import os
 import re
 import secrets
@@ -233,7 +234,8 @@ def client_ip():
 
 def safe_float(val, default=-1.0):
     try:
-        return float(val)
+        number = float(val)
+        return number if math.isfinite(number) else default
     except (TypeError, ValueError):
         return default
 
@@ -386,14 +388,22 @@ def teacher_portal():
             username = request.form.get("username", "").strip()
             password = request.form.get("password", "").strip()
             teacher = conn.execute("SELECT * FROM teachers WHERE username = ?", (username,)).fetchone()
-            if teacher and check_password_hash(teacher["password_hash"], password):
+            key = "teacher:" + client_ip() + ":" + username.lower()
+            if too_many_attempts(conn, key):
+                flash("Too many wrong attempts. Please try again after 15 minutes.", "error")
+            elif teacher and check_password_hash(teacher["password_hash"], password):
                 session["t_id"] = teacher["id"]
                 session["t_name"] = teacher["name"]
                 session["t_subject"] = teacher["subject"]
                 flash(f"Welcome {teacher['name']} ({teacher['subject']})", "success")
             else:
+                record_failure(conn, key)
                 flash("Wrong teacher username or password!", "error")
             return redirect(url_for("teacher_portal"))
+
+        if session.get("t_id") and not conn.execute("SELECT id FROM teachers WHERE id = ?", (session["t_id"],)).fetchone():
+            for k in ["t_id", "t_name", "t_subject"]:
+                session.pop(k, None)
 
         if not session.get("t_id"):
             return render_template("teacher.html", logged_in=False)
