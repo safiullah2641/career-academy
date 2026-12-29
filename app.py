@@ -268,6 +268,19 @@ def portal_by_domain():
             return redirect(url_for("admin_portal"))
 
 
+@app.before_request
+def lock_admin():
+    # Public home page khulte hi, ya 10 minute istemal na ho to, admin logout
+    if not session.get("admin_ok"):
+        return
+    now = time.time()
+    if request.path == "/" or now - session.get("admin_seen", now) > 600:
+        session.pop("admin_ok", None)
+        session.pop("admin_seen", None)
+    elif request.path.startswith("/admin"):
+        session["admin_seen"] = now
+
+
 @app.route("/", methods=["GET", "POST"])
 def home():
     active_tab = request.args.get("tab", "admission")
