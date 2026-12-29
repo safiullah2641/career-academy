@@ -6,12 +6,12 @@
     <title>Admin Panel | Career Academy</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-      :root{--board:#132a52;--paper:#f4f6fb;--card:#ffffff;--ink:#17202f;--muted:#5b6578;--line:#d6ddea;--sun:#f2b705;--red:#b83a3a}
+      :root{--board:#1c1f26;--paper:#f1f1f3;--card:#ffffff;--ink:#17202f;--muted:#5b6578;--line:#d6ddea;--sun:#c9a227;--red:#b83a3a}
       body{background:var(--paper)!important;color:var(--ink)!important;font-family:"Hind",system-ui,sans-serif}
       h1,h2,h3{font-family:"Zilla Slab",Georgia,serif;letter-spacing:0}
       body nav{background:var(--board)!important;border-bottom:5px solid var(--sun)!important;padding:18px 20px}
-      body nav h1{color:#fff!important;font-size:1.35rem} body nav p{color:#cbd8f0!important} body nav a{color:#fff!important}
-      body .bg-slate-800{background:var(--card)!important;border-color:var(--line)!important;box-shadow:0 6px 18px rgba(19,42,82,.07)}
+      body nav h1{color:#fff!important;font-size:1.35rem} body nav p{color:#d6d8de!important} body nav a{color:#fff!important}
+      body .bg-slate-800{background:var(--card)!important;border-color:var(--line)!important;box-shadow:0 6px 18px rgba(17,19,24,.07)}
       body nav .bg-slate-800{background:rgba(255,255,255,.16)!important;box-shadow:none}
       body .bg-slate-900{background:#f7f9fd!important;border-color:var(--line)!important;color:var(--ink)!important}
       body thead{background:var(--board)!important} body thead th{color:#fff!important;white-space:nowrap}
@@ -19,19 +19,37 @@
       body h2,body h3{color:var(--board)!important;border-left:5px solid var(--sun);padding-left:10px;text-align:left}
       body .text-white,body .text-slate-300{color:var(--ink)!important} body .text-slate-400{color:var(--muted)!important}
       body .text-amber-300,body .text-amber-400,body .text-indigo-300{color:var(--board)!important}
-      body .text-emerald-300,body .text-emerald-400{color:#14805e!important} body .text-rose-400{color:var(--red)!important}
+      body .text-emerald-300,body .text-emerald-400{color:#2f6b52!important} body .text-rose-400{color:var(--red)!important}
       body input,body select{background:#fff!important;color:var(--ink)!important;border:1.5px solid var(--line)!important;min-height:44px;font-size:16px!important}
       body input:focus,body select:focus{outline:3px solid var(--sun);border-color:var(--board)!important}
       body button.bg-amber-500,body button.bg-indigo-600,body button.bg-emerald-600{background:var(--board)!important;color:#fff!important;min-height:44px;border-radius:10px;padding-left:18px;padding-right:18px}
       body button.bg-rose-700,body a.bg-rose-700,body div.bg-rose-700{background:var(--red)!important;color:#fff!important}
-      body div.bg-emerald-700{background:#14805e!important;color:#fff!important}
+      body div.bg-emerald-700{background:#2f6b52!important;color:#fff!important}
+      body nav{background:linear-gradient(135deg,#0b0c0f,#1c1f26 60%,#343a46)!important;padding:26px 20px!important}
+      body nav h1{font-size:1.6rem;letter-spacing:.04em}
+      .stat{background:linear-gradient(135deg,#1c1f26,#343a46);border-radius:16px;padding:16px;border-bottom:4px solid var(--sun);box-shadow:0 8px 22px rgba(17,19,24,.25)}
+      .stat-value{color:#fff;font-size:2rem;font-weight:700;line-height:1.1}
+      .stat-label{color:#d6d8de;font-size:.75rem;text-transform:uppercase;font-weight:600}
+      .jump{display:flex;gap:8px;overflow-x:auto;position:sticky;top:0;z-index:20;background:var(--paper);padding:10px 0}
+      .jump a{white-space:nowrap;background:var(--board);color:#fff;padding:9px 14px;border-radius:999px;font-size:.8rem;font-weight:700}
+      .admin-main>*{scroll-margin-top:70px}
+      .top-row{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+      .rank{background:var(--sun);border-radius:999px;width:30px;height:30px;display:grid;place-items:center;font-weight:700}
+      @media (min-width:1024px){
+        .jump{position:fixed;left:0;top:0;bottom:0;width:220px;flex-direction:column;background:#111318;padding:24px 14px}
+        .jump a{background:transparent;border-radius:10px;font-size:.95rem;padding:12px 14px}
+        .jump a:hover{background:var(--sun);color:#111318}
+        body.dash nav,body.dash .admin-main,body.dash .flash{margin-left:220px}
+      }
+      body a.wa{display:inline-block;background:#2f6b52;color:#fff!important;font-weight:700;border-radius:10px;padding:10px 16px;margin:0 6px 6px 0}
+      .edit-btn{background:#1c1f26;color:#fff;font-size:.75rem;font-weight:700;border-radius:6px;padding:6px 12px;margin-bottom:6px}
     </style>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;600;700&family=Zilla+Slab:wght@600;700&display=swap">
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen">
+<body class="{{ 'dash' if logged_in else '' }} bg-slate-900 text-slate-100 min-h-screen">
     <nav class="bg-slate-950 border-b border-slate-800 px-5 py-4 flex justify-between items-center">
         <div>
-            <h1 class="font-extrabold text-lg text-amber-400">ADMIN CONTROL PANEL</h1>
+            <h1 class="font-extrabold text-lg text-amber-400">&#128737; ADMIN CONTROL PANEL</h1>
             <p class="text-xs text-slate-400">Students Progress, Weak Subjects, Teachers & Admissions</p>
         </div>
         <div class="flex gap-2 text-xs font-bold">
@@ -45,7 +63,7 @@
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         {% for cat, msg in messages %}
-        <div class="{{ 'bg-emerald-700' if cat == 'success' else 'bg-rose-700' }} text-white text-center py-2.5 px-4 text-sm font-semibold">{{ msg }}</div>
+        <div class="flash {{ 'bg-emerald-700' if cat == 'success' else 'bg-rose-700' }} text-white text-center py-2.5 px-4 text-sm font-semibold">{{ msg }}</div>
         {% endfor %}
       {% endif %}
     {% endwith %}
@@ -54,7 +72,7 @@
     <div class="max-w-sm mx-auto px-4 py-16">
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-7 shadow-xl">
             <h2 class="text-xl font-extrabold text-amber-400 mb-2 text-center">Set Admin Password</h2>
-            <p class="text-xs text-slate-400 mb-5 text-center">Apna admin password set karein</p>
+            <p class="text-xs text-slate-400 mb-5 text-center">Set your admin password</p>
             <form method="POST" class="space-y-4">
                 <input type="hidden" name="form_type" value="set_admin_password">
                 <input type="password" name="new_password" placeholder="Create Password" required class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-white">
@@ -75,10 +93,63 @@
         </div>
     </div>
     {% else %}
-    <div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+    <div class="admin-main px-4 py-6 space-y-6">
 
-        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {% for label, value in [('Students', student_reports|length), ('Teachers', teachers|length), ('New Admissions', admissions|length), ('Test Records', all_tests|length)] %}
+            <div class="stat"><div class="stat-value">{{ value }}</div><div class="stat-label">{{ label }}</div></div>
+            {% endfor %}
+        </div>
+        <div class="jump">
+            <a href="#top">Top Students</a><a href="#inquiries">Admissions</a><a href="#students">Students</a><a href="#student-entry-box">Add Student</a><a href="#tests">Tests</a><a href="#backup">Backup</a><a href="#promote">Promotion</a><a href="#security">Password</a>
+        </div>
+    
+        <div id="top" class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+            <h3 class="font-bold text-amber-400 mb-3">&#127942; Top Students</h3>
+            {% for s in top_students %}
+            <div class="top-row"><span class="rank">{{ loop.index }}</span><span><b>{{ s.name }}</b><br><small>Roll {{ s.roll_no }} • {{ s.program }}</small></span><b>{{ s.percentage }}%</b></div>
+            {% else %}
+            <p class="text-sm text-slate-400">No test marks yet.</p>
+            {% endfor %}
+        </div>
+        <div id="inquiries" class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+                <h3 class="font-bold text-amber-400 mb-1">Admission Inquiries ({{ admissions|length }})</h3>
+                <p class="text-[11px] text-slate-400 mb-3">Check the Roll No and tap Approve</p>
+                <div class="space-y-2 text-xs">
+                    {% for a in admissions %}
+                    <div class="bg-slate-900 p-3 rounded-lg border border-slate-700 space-y-2">
+                        <div onclick="fillStudentFromAdmission({{ a.id }}, {{ a.student_name|tojson }}, {{ a.father_name|tojson }}, {{ a.program|tojson }}, {{ a.phone|tojson }})"
+                             class="cursor-pointer hover:text-amber-300">
+                            <div class="font-bold text-white">{{ a.student_name }} ({{ a.program }})</div>
+                            <div class="text-slate-400">Father: {{ a.father_name }} • {{ a.phone }}</div>
+                            <div class="text-[11px] text-amber-400 font-bold mt-1">Tap to fill Student Entry ↑</div>
+                        </div>
+                        {% if a.phone|whatsapp %}
+                        <a class="wa" target="_blank" rel="noopener" href="https://wa.me/{{ a.phone|whatsapp }}?text={{ ('Assalam o Alaikum, this is Career Academy about the admission request for ' ~ a.student_name ~ '.')|urlencode }}">WhatsApp Parent</a>
+                        {% endif %}
+                        <form method="POST" class="flex gap-2 items-center">
+                            <input type="hidden" name="action" value="approve_admission">
+                            <input type="hidden" name="adm_id" value="{{ a.id }}">
+                            <input type="text" name="roll_no" value="{{ next_roll }}" inputmode="numeric" required aria-label="Roll No" class="w-24 p-2 rounded border text-sm">
+                            <button type="submit" class="bg-emerald-600 text-white font-bold px-4 py-2 rounded-lg text-sm">Approve</button>
+                        </form>
+                        <form method="POST" onsubmit="return confirm('Delete this inquiry?');">
+                            <input type="hidden" name="action" value="delete_admission">
+                            <input type="hidden" name="adm_id" value="{{ a.id }}">
+                            <button class="text-rose-400 text-[11px] font-bold">Delete Inquiry</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+
+        <div id="students" class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
             <h2 class="text-xl font-extrabold text-amber-400 mb-4">Students Details, Progress & Weak Subjects</h2>
+            <div class="grid sm:grid-cols-2 gap-3 mb-3">
+                <input id="search" type="search" placeholder="Search name or roll no" oninput="filterStudents()" class="p-2.5 rounded-lg">
+                <select id="class-filter" onchange="filterStudents()" class="p-2.5 rounded-lg"><option value="">All classes</option>{% for p in student_reports|map(attribute='program')|unique|sort %}<option>{{ p }}</option>{% endfor %}</select>
+            </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-left">
                     <thead class="bg-slate-950 text-slate-300">
@@ -91,12 +162,12 @@
                             <th class="p-3">Marks</th>
                             <th class="p-3">%</th>
                             <th class="p-3">Needs Extra Focus</th>
-                            <th class="p-3">Remove</th>
+                            <th class="p-3">Edit / Remove</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for s in student_reports %}
-                        <tr class="border-b border-slate-700">
+                        <tr class="student-row border-b border-slate-700" data-search="{{ s.roll_no }} {{ s.name|lower }}" data-class="{{ s.program }}">
                             <td class="p-3 font-bold text-amber-300">{{ s.roll_no }}</td>
                             <td class="p-3 font-semibold">{{ s.name }}</td>
                             <td class="p-3 text-slate-300">{{ s.father_name }}</td>
@@ -106,6 +177,7 @@
                             <td class="p-3 font-bold">{{ s.percentage }}%</td>
                             <td class="p-3 text-xs font-bold {{ 'text-rose-400' if s.weak_books != 'None' else 'text-emerald-400' }}">{{ s.weak_books }}</td>
                             <td class="p-3">
+                                <button type="button" class="edit-btn" data-roll="{{ s.roll_no }}" data-name="{{ s.name }}" data-father="{{ s.father_name }}" data-program="{{ s.program }}" data-phone="{{ s.phone }}" onclick="editStudent(this.dataset)">Edit</button>
                                 <form method="POST" onsubmit="return confirm('Remove this student?');">
                                     <input type="hidden" name="action" value="remove_student">
                                     <input type="hidden" name="roll_no" value="{{ s.roll_no }}">
@@ -128,6 +200,7 @@
                             <th class="p-3">Teacher Name</th>
                             <th class="p-3">Book / Subject</th>
                             <th class="p-3">Username</th>
+                            <th class="p-3">New Password</th>
                             <th class="p-3">Remove</th>
                         </tr>
                     </thead>
@@ -137,6 +210,14 @@
                             <td class="p-3 font-bold">{{ t.name }}</td>
                             <td class="p-3 text-indigo-300 font-semibold">{{ t.subject }}</td>
                             <td class="p-3 font-mono text-amber-300">{{ t.username }}</td>
+                            <td class="p-3">
+                                <form method="POST" class="flex gap-2">
+                                    <input type="hidden" name="action" value="reset_teacher">
+                                    <input type="hidden" name="teacher_id" value="{{ t.id }}">
+                                    <input type="text" name="new_password" minlength="6" placeholder="New password" required class="p-2 rounded">
+                                    <button class="bg-indigo-600 text-white text-xs font-bold rounded">Reset</button>
+                                </form>
+                            </td>
                             <td class="p-3">
                                 <form method="POST" onsubmit="return confirm('Remove this teacher?');">
                                     <input type="hidden" name="action" value="remove_teacher">
@@ -154,7 +235,7 @@
         <div class="grid md:grid-cols-2 gap-6">
             <div id="student-entry-box" class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
                 <h3 class="text-lg font-bold text-amber-400 mb-1">Assign Roll No / Add Student</h3>
-                <p id="filling-note" class="hidden text-xs text-emerald-400 font-bold mb-3">Admission inquiry details filled! Roll No enter kar ke Save dabayein.</p>
+                <p id="filling-note" class="hidden text-xs text-emerald-400 font-bold mb-3">Admission details filled! Enter the Roll No and tap Save.</p>
                 <form method="POST" class="space-y-3">
                     <input type="hidden" name="action" value="add_student">
                     <input id="stu-adm-id" type="hidden" name="from_adm_id" value="">
@@ -163,14 +244,7 @@
                     <input id="stu-father-input" type="text" name="father_name" placeholder="Father Name" required class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
                     <input id="stu-phone-input" type="text" name="phone" placeholder="Phone Number" class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
                     <select id="stu-program-select" name="program" class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-600 text-sm">
-                        <option value="Matric (Science)">Matric (Science)</option>
-                        <option value="Matric (Arts)">Matric (Arts)</option>
-                        <option value="F.Sc Pre-Medical">F.Sc Pre-Medical</option>
-                        <option value="F.Sc Pre-Engineering">F.Sc Pre-Engineering</option>
-                        <option value="I.C.S">I.C.S</option>
-                        <option value="I.Com">I.Com</option>
-                        <option value="F.A">F.A</option>
-                        <option value="ADP (B.A / B.Com)">ADP (B.A / B.Com)</option>
+                                {% for p in programs %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
                     </select>
                     <button type="submit" class="bg-amber-500 text-slate-950 font-bold px-4 py-2 rounded-lg text-sm">Save Roll No & Student</button>
                 </form>
@@ -189,7 +263,7 @@
             </div>
         </div>
 
-        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 space-y-4">
+        <div id="tests" class="bg-slate-800 border border-slate-700 rounded-2xl p-6 space-y-4">
             <h3 class="text-lg font-bold text-white">Add / Manage Test Records</h3>
             <form method="POST" class="grid sm:grid-cols-5 gap-3">
                 <input type="hidden" name="action" value="admin_add_test">
@@ -204,7 +278,7 @@
                 {% for r in all_tests %}
                 <div class="flex justify-between items-center bg-slate-900 px-3 py-2 rounded-lg">
                     <span>Roll <strong>{{ r.roll_no }}</strong> • {{ r.subject }} ({{ r.test_title }}) — <strong>{{ r.obtained_marks }}/{{ r.total_marks }}</strong></span>
-                    <form method="POST">
+                    <form method="POST" onsubmit="return confirm('Delete this test record?');">
                         <input type="hidden" name="action" value="delete_test">
                         <input type="hidden" name="id" value="{{ r.id }}">
                         <button class="text-rose-400 text-xs font-bold">Delete</button>
@@ -214,29 +288,7 @@
             </div>
         </div>
 
-        <div class="grid md:grid-cols-3 gap-6">
-            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
-                <h3 class="font-bold text-amber-400 mb-1">Admission Inquiries ({{ admissions|length }})</h3>
-                <p class="text-[11px] text-slate-400 mb-3">Tap any inquiry to move details to Student Entry</p>
-                <div class="space-y-2 text-xs">
-                    {% for a in admissions %}
-                    <div class="bg-slate-900 p-3 rounded-lg border border-slate-700 space-y-2">
-                        <div onclick="fillStudentFromAdmission({{ a.id }}, {{ a.student_name|tojson }}, {{ a.father_name|tojson }}, {{ a.program|tojson }}, {{ a.phone|tojson }})"
-                             class="cursor-pointer hover:text-amber-300">
-                            <div class="font-bold text-white">{{ a.student_name }} ({{ a.program }})</div>
-                            <div class="text-slate-400">Father: {{ a.father_name }} • {{ a.phone }}</div>
-                            <div class="text-[11px] text-amber-400 font-bold mt-1">Tap to fill Student Entry ↑</div>
-                        </div>
-                        <form method="POST">
-                            <input type="hidden" name="action" value="delete_admission">
-                            <input type="hidden" name="adm_id" value="{{ a.id }}">
-                            <button class="text-rose-400 text-[11px] font-bold">Delete Inquiry</button>
-                        </form>
-                    </div>
-                    {% endfor %}
-                </div>
-            </div>
-
+        <div class="grid md:grid-cols-2 gap-6">
             <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
                 <h3 class="font-bold text-amber-400 mb-3">Announcements</h3>
                 <form method="POST" class="space-y-2 mb-3">
@@ -249,7 +301,7 @@
                     {% for item in announcements %}
                     <div class="flex justify-between items-center bg-slate-900 p-2 rounded">
                         <span>{{ item.title }}</span>
-                        <form method="POST">
+                        <form method="POST" onsubmit="return confirm('Delete this announcement?');">
                             <input type="hidden" name="action" value="delete_announcement">
                             <input type="hidden" name="id" value="{{ item.id }}">
                             <button class="text-rose-400 font-bold">Del</button>
@@ -263,7 +315,7 @@
                 <h3 class="font-bold text-amber-400 mb-3">Study Notes</h3>
                 <form method="POST" class="space-y-2 mb-3">
                     <input type="hidden" name="action" value="add_note">
-                    <input type="text" name="class_name" placeholder="Class" required class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-xs">
+                    <select name="class_name" required class="w-full p-2 rounded">{% for c in note_classes %}<option>{{ c }}</option>{% endfor %}</select>
                     <input type="text" name="subject" placeholder="Subject" required class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-xs">
                     <input type="text" name="title" placeholder="Topic" required class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-xs">
                     <input type="url" name="link" placeholder="Link (https://...)" required class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-xs">
@@ -273,7 +325,7 @@
                     {% for n in notes %}
                     <div class="flex justify-between items-center bg-slate-900 p-2 rounded">
                         <span>{{ n.title }}</span>
-                        <form method="POST">
+                        <form method="POST" onsubmit="return confirm('Delete this note?');">
                             <input type="hidden" name="action" value="delete_note">
                             <input type="hidden" name="id" value="{{ n.id }}">
                             <button class="text-rose-400 font-bold">Del</button>
@@ -283,10 +335,54 @@
                 </div>
             </div>
         </div>
+        <div id="backup" class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+            <h3 class="font-bold text-amber-400 mb-3">Data Backup</h3>
+            <a class="wa" href="/admin/export/students">Download Students</a>
+            <a class="wa" href="/admin/export/marks">Download Marks</a>
+        </div>
+
+        <div id="promote" class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+            <h3 class="font-bold text-amber-400 mb-1">Class Promotion (once a year)</h3>
+            <p class="text-xs text-slate-400 mb-3">9th moves to 10th, 1st Year moves to 2nd Year. Download a backup first.</p>
+            <form method="POST" class="flex gap-2" onsubmit="return confirm('Promote all 9th and 1st Year students?');">
+                <input type="hidden" name="action" value="promote">
+                <input type="text" name="confirm_word" placeholder="Type PROMOTE" required class="p-2 rounded">
+                <button class="bg-amber-500 font-bold px-4 py-2 rounded">Promote</button>
+            </form>
+        </div>
+
+        <div id="security" class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+            <h3 class="font-bold text-amber-400 mb-3">Change Admin Password</h3>
+            <form method="POST" class="space-y-2">
+                <input type="hidden" name="action" value="change_password">
+                <input type="password" name="old_password" placeholder="Current password" required class="w-full p-2 rounded">
+                <input type="password" name="new_password" placeholder="New password (8+ characters)" minlength="8" required class="w-full p-2 rounded">
+                <button class="bg-amber-500 font-bold px-4 py-2 rounded">Change Password</button>
+            </form>
+        </div>
     </div>
     {% endif %}
 
     <script>
+        function editStudent(d) {
+            fillStudentFromAdmission('', d.name, d.father, d.program, d.phone);
+            const sel = document.getElementById('stu-program-select');
+            if (![...sel.options].some(o => o.value === d.program)) sel.add(new Option(d.program, d.program));
+            sel.value = d.program;
+            const roll = document.getElementById('stu-roll-input');
+            roll.value = d.roll;
+            document.getElementById('filling-note').textContent = 'Editing Roll ' + d.roll + '. Change the details, keep the Roll No and tap Save.';
+        }
+
+        function filterStudents() {
+            const text = document.getElementById('search').value.trim().toLowerCase();
+            const cls = document.getElementById('class-filter').value;
+            document.querySelectorAll('.student-row').forEach(row => {
+                const show = row.dataset.search.toLowerCase().includes(text) && (!cls || row.dataset.class === cls);
+                row.style.display = show ? '' : 'none';
+            });
+        }
+
         function fillStudentFromAdmission(admId, name, fatherName, program, phone) {
             document.getElementById('stu-adm-id').value = admId || '';
             document.getElementById('stu-name-input').value = name || '';
