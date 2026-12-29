@@ -1,6 +1,6 @@
-flask
-werkzeug
+Flask
+Werkzeug
 psycopg2-binary
-gunicorn
+
 
 
