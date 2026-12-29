@@ -55,6 +55,8 @@
       }
       body nav h1.text-amber-400{color:#fff!important}
       body nav p.text-slate-400{color:#d6d8de!important}
+      body tbody tr.group-row{background:var(--board)!important} body tr.group-row td{color:#fff!important;font-weight:700;justify-content:center;padding:10px!important}
+      body tr.group-row td::before{display:none}
     </style>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;600;700&family=Zilla+Slab:wght@600;700&display=swap">
 </head>
@@ -142,7 +144,7 @@
                         <form method="POST" class="flex gap-2 items-center">
                             <input type="hidden" name="action" value="approve_admission">
                             <input type="hidden" name="adm_id" value="{{ a.id }}">
-                            <input type="text" name="roll_no" value="{{ next_roll }}" inputmode="numeric" required aria-label="Roll No" class="w-24 p-2 rounded border text-sm">
+                            <input type="text" name="roll_no" value="{{ roll_by_program.get(a.program, '') }}" inputmode="numeric" required aria-label="Roll No" class="w-24 p-2 rounded border text-sm">
                             <button type="submit" class="bg-emerald-600 text-white font-bold px-4 py-2 rounded-lg text-sm">Approve</button>
                         </form>
                         <form method="POST" onsubmit="return confirm('Delete this inquiry?');">
@@ -179,7 +181,10 @@
                     </thead>
                     <tbody>
                         {% for s in student_reports %}
-                        <tr class="student-row border-b border-slate-700" data-search="{{ s.roll_no }} {{ s.name|lower }}" data-class="{{ s.program }}">
+                        {% if loop.changed(s.group) %}
+                        <tr class="group-row" data-group="{{ s.group }}"><td colspan="9">{{ s.group }} Class</td></tr>
+                        {% endif %}
+                        <tr data-group="{{ s.group }}" class="student-row border-b border-slate-700" data-search="{{ s.roll_no }} {{ s.name|lower }}" data-class="{{ s.program }}">
                             <td class="p-3 font-bold text-amber-300">{{ s.roll_no }}</td>
                             <td class="p-3 font-semibold">{{ s.name }}</td>
                             <td class="p-3 text-slate-300">{{ s.father_name }}</td>
@@ -382,6 +387,18 @@
     {% endif %}
 
     <script>
+        const nextRolls = {{ roll_by_program|default({})|tojson }};
+        function setNextRoll() {
+            const sel = document.getElementById('stu-program-select');
+            const roll = document.getElementById('stu-roll-input');
+            if (sel && roll && nextRolls[sel.value]) roll.value = nextRolls[sel.value];
+        }
+        const programBox = document.getElementById('stu-program-select');
+        if (programBox) {
+            programBox.addEventListener('change', () => { if (!document.getElementById('filling-note').textContent.startsWith('Editing')) setNextRoll(); });
+            setNextRoll();
+        }
+
         function editStudent(d) {
             fillStudentFromAdmission('', d.name, d.father, d.program, d.phone);
             const sel = document.getElementById('stu-program-select');
@@ -398,6 +415,10 @@
             document.querySelectorAll('.student-row').forEach(row => {
                 const show = row.dataset.search.toLowerCase().includes(text) && (!cls || row.dataset.class === cls);
                 row.style.display = show ? '' : 'none';
+            });
+            document.querySelectorAll('.group-row').forEach(head => {
+                const any = [...document.querySelectorAll('.student-row')].some(r => r.dataset.group === head.dataset.group && r.style.display !== 'none');
+                head.style.display = any ? '' : 'none';
             });
         }
 
@@ -416,6 +437,7 @@
                     }
                 }
             }
+            if (admId) setNextRoll();
             const noteEl = document.getElementById('filling-note');
             if (noteEl) noteEl.classList.remove('hidden');
 
