@@ -1,8 +1,11 @@
+import csv
+import io
 import os
 import re
 import secrets
+import time
 from datetime import datetime
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask import Flask, Response, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
@@ -19,6 +22,34 @@ else:
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+
+PROGRAMS = [
+    "9th (Science)", "9th (Arts)", "10th (Science)", "10th (Arts)",
+    *[f"{year} {group}" for group in ("F.Sc Pre-Medical", "F.Sc Pre-Engineering", "I.C.S", "I.Com", "F.A")
+      for year in ("1st Year", "2nd Year")],
+    "ADP (B.A / B.Com)",
+]
+
+
+NOTE_CLASSES = ["9th", "10th", "1st Year", "2nd Year", "ADP"]
+
+
+def whatsapp_number(phone):
+    digits = re.sub(r"[^0-9]", "", phone or "")
+    if digits.startswith("0092"):
+        digits = digits[2:]
+    elif digits.startswith("0"):
+        digits = "92" + digits[1:]
+    return digits if len(digits) == 12 and digits.startswith("92") else ""
+
+
+app.jinja_env.filters["whatsapp"] = whatsapp_number
+
+
+@app.context_processor
+def inject_programs():
+    return {"programs": PROGRAMS, "note_classes": NOTE_CLASSES}
 
 
 class DictRow(dict):
@@ -152,12 +183,17 @@ def init_db():
             teacher_name TEXT NOT NULL
         )""")
 
+        c.execute("""CREATE TABLE IF NOT EXISTS failed_attempts (
+            attempt_key TEXT NOT NULL,
+            attempted_at REAL NOT NULL
+        )""")
+
         if c.execute("SELECT COUNT(*) AS cnt FROM announcements").fetchone()["cnt"] == 0:
             c.execute(
                 "INSERT INTO announcements (title, details, date_posted) VALUES (?, ?, ?)",
                 (
                     "Admissions Open 2026-27",
-                    "Matric, Intermediate (F.Sc, I.C.S, I.Com, F.A) aur ADP (B.A, B.Com) classes ke dakhlay jari hain. Timings: 4:00 PM - 9:00 PM.",
+                    "Matric, Intermediate (F.Sc, I.C.S, I.Com, F.A) and ADP (B.A, B.Com) classes: admissions are open. Timings: 4:00 PM - 9:00 PM.",
                     datetime.now().strftime("%d %b, %Y"),
                 ),
             )
@@ -168,6 +204,31 @@ def init_db():
         conn.commit()
     finally:
         conn.close()
+
+
+ATTEMPT_LIMIT = 5
+ATTEMPT_WINDOW = 15 * 60
+
+
+def too_many_attempts(conn, key):
+    # REAL is single precision on some databases, so keep the numbers small
+    cutoff = time.time() - 1700000000 - ATTEMPT_WINDOW
+    conn.execute("DELETE FROM failed_attempts WHERE attempted_at < ?", (cutoff,))
+    conn.commit()
+    row = conn.execute("SELECT COUNT(*) AS cnt FROM failed_attempts WHERE attempt_key = ?", (key,)).fetchone()
+    return row["cnt"] >= ATTEMPT_LIMIT
+
+
+def record_failure(conn, key):
+    conn.execute(
+        "INSERT INTO failed_attempts (attempt_key, attempted_at) VALUES (?, ?)",
+        (key, time.time() - 1700000000),
+    )
+    conn.commit()
+
+
+def client_ip():
+    return request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip()
 
 
 def safe_float(val, default=-1.0):
@@ -225,19 +286,33 @@ def home():
                         (student_name, father_name, program, phone, submitted_at),
                     )
                     conn.commit()
-                    flash("Aapki admission request submit ho gayi hai! Academy jald rabta karegi.", "success")
+                    flash("Your admission request has been submitted! The academy will contact you soon.", "success")
                 else:
-                    flash("Barah-e-karam sab fields mukammal karein.", "error")
+                    flash("Please fill in all fields.", "error")
                 return redirect(url_for("home", tab="admission"))
 
             elif form_action == "check_report":
                 active_tab = "report"
                 searched_roll = request.form.get("roll_no", "").strip()
-                if searched_roll:
-                    student = conn.execute(
+                pin = request.form.get("phone_last4", "").strip()
+                key = "report:" + searched_roll
+                allowed = False
+                if too_many_attempts(conn, key):
+                    flash("Too many wrong attempts. Please try again after 15 minutes.", "error")
+                else:
+                    record = conn.execute(
                         "SELECT roll_no, name, father_name, program, phone FROM students WHERE roll_no = ?",
                         (searched_roll,),
                     ).fetchone()
+                    digits = re.sub(r"[^0-9]", "", record["phone"]) if record else ""
+                    if len(digits) >= 4 and digits[-4:] == pin:
+                        allowed = True
+                        student = record
+                    else:
+                        record_failure(conn, key)
+                        flash("Roll Number or phone digits do not match. Please contact the academy if you need help.", "error")
+
+                if allowed:
                     results = conn.execute(
                         "SELECT * FROM test_results WHERE roll_no = ? ORDER BY id DESC",
                         (searched_roll,),
@@ -260,9 +335,6 @@ def home():
                         for sn, vals in subj_map.items():
                             if vals["max"] > 0 and (vals["obt"] / vals["max"]) * 100 < 60:
                                 weak_subjects.append(sn)
-
-                if not student and not results:
-                    flash("Is Roll Number ka koi student ya test record nahi mila.", "error")
 
         announcements = conn.execute("SELECT * FROM announcements ORDER BY id DESC").fetchall()
         notes = conn.execute("SELECT * FROM notes ORDER BY id DESC").fetchall()
@@ -296,7 +368,7 @@ def teacher_portal():
                 session["t_subject"] = teacher["subject"]
                 flash(f"Welcome {teacher['name']} ({teacher['subject']})", "success")
             else:
-                flash("Galat Teacher Username ya Password!", "error")
+                flash("Wrong teacher username or password!", "error")
             return redirect(url_for("teacher_portal"))
 
         if not session.get("t_id"):
@@ -314,9 +386,9 @@ def teacher_portal():
 
             stu_exists = conn.execute("SELECT roll_no FROM students WHERE roll_no = ?", (roll_no,)).fetchone()
             if not stu_exists:
-                flash(f"Roll No {roll_no} system mein registered nahi hai. Pehle Admin se roll number assign karwayein.", "error")
+                flash(f"Roll No {roll_no} is not registered. Please ask the Admin to assign the roll number first.", "error")
             elif not test_title or total <= 0 or obtained < 0 or obtained > total:
-                flash("Test title aur marks sahi enter karein (0 se Total Marks ke darmiyan).", "error")
+                flash("Enter a valid test title and marks (between 0 and Total Marks).", "error")
             else:
                 conn.execute(
                     """INSERT INTO test_results (roll_no, subject, test_title, obtained_marks, total_marks, test_date, teacher_name)
@@ -324,7 +396,7 @@ def teacher_portal():
                     (roll_no, t_subject, test_title, obtained, total, test_date, t_name),
                 )
                 conn.commit()
-                flash(f"{t_subject} ka test result Roll #{roll_no} ke liye save ho gaya.", "success")
+                flash(f"{t_subject} test result saved for Roll #{roll_no}.", "success")
             return redirect(url_for("teacher_portal"))
 
         my_tests = conn.execute(
@@ -363,10 +435,10 @@ def admin_portal():
             if form_type == "set_admin_password" and needs_setup:
                 new_pw = request.form.get("new_password", "").strip()
                 confirm_pw = request.form.get("confirm_password", "").strip()
-                if len(new_pw) < 4:
-                    flash("Password kam az kam 4 characters ka rakhein.", "error")
+                if len(new_pw) < 8:
+                    flash("Password must be at least 8 characters.", "error")
                 elif new_pw != confirm_pw:
-                    flash("Dono passwords match nahi kar rahe.", "error")
+                    flash("The two passwords do not match.", "error")
                 else:
                     conn.execute(
                         "INSERT INTO admin_config (id, password_hash) VALUES (1, ?)",
@@ -374,15 +446,19 @@ def admin_portal():
                     )
                     conn.commit()
                     session["admin_ok"] = True
-                    flash("Admin password set ho gaya!", "success")
+                    flash("Admin password has been set!", "success")
                 return redirect(url_for("admin_portal"))
 
             if form_type == "admin_login" and not needs_setup:
                 pw = request.form.get("password", "")
-                if pw and check_password_hash(cfg["password_hash"], pw):
+                key = "admin:" + client_ip()
+                if too_many_attempts(conn, key):
+                    flash("Too many wrong attempts. Please try again after 15 minutes.", "error")
+                elif pw and check_password_hash(cfg["password_hash"], pw):
                     session["admin_ok"] = True
                 else:
-                    flash("Galat admin password!", "error")
+                    record_failure(conn, key)
+                    flash("Wrong admin password!", "error")
                 return redirect(url_for("admin_portal"))
 
         if needs_setup:
@@ -414,16 +490,75 @@ def admin_portal():
                     if adm_id:
                         conn.execute("DELETE FROM admissions WHERE id = ?", (adm_id,))
                     conn.commit()
-                    flash(f"Student {name} ko Roll #{rno} assign ho gaya!", "success")
+                    flash(f"Student {name} has been assigned Roll #{rno}!", "success")
                 else:
-                    flash("Roll No, Name aur Father Name zaroori hain.", "error")
+                    flash("Roll No, Name and Father Name are required.", "error")
+
+            elif action == "approve_admission":
+                adm_id = request.form.get("adm_id", "").strip()
+                rno = request.form.get("roll_no", "").strip()
+                adm = None
+                if adm_id.isdigit():
+                    adm = conn.execute("SELECT * FROM admissions WHERE id = ?", (adm_id,)).fetchone()
+
+                if not adm:
+                    flash("Request not found. It may already be approved or deleted.", "error")
+                elif not rno:
+                    flash("Enter a Roll No to approve.", "error")
+                elif conn.execute("SELECT roll_no FROM students WHERE roll_no = ?", (rno,)).fetchone():
+                    flash(f"Roll #{rno} already belongs to a student. Enter a different number.", "error")
+                else:
+                    try:
+                        conn.execute(
+                            "INSERT INTO students (roll_no, name, father_name, program, phone) VALUES (?, ?, ?, ?, ?)",
+                            (rno, adm["student_name"], adm["father_name"], adm["program"], adm["phone"]),
+                        )
+                        conn.execute("DELETE FROM admissions WHERE id = ?", (adm_id,))
+                        conn.commit()
+                        flash(f"{adm['student_name']} has been approved. Roll #{rno}", "success")
+                    except PgIntegrityError:
+                        conn.rollback()
+                        flash(f"Roll #{rno} already exists. Enter a different number.", "error")
+
+            elif action == "change_password":
+                old_pw = request.form.get("old_password", "")
+                new_pw = request.form.get("new_password", "").strip()
+                if not check_password_hash(cfg["password_hash"], old_pw):
+                    flash("Current password is wrong.", "error")
+                elif len(new_pw) < 8:
+                    flash("New password must be at least 8 characters.", "error")
+                else:
+                    conn.execute("UPDATE admin_config SET password_hash = ? WHERE id = 1", (generate_password_hash(new_pw),))
+                    conn.commit()
+                    flash("Admin password changed.", "success")
+
+            elif action == "reset_teacher":
+                tid = request.form.get("teacher_id", "").strip()
+                new_pw = request.form.get("new_password", "").strip()
+                if tid.isdigit() and len(new_pw) >= 6:
+                    conn.execute("UPDATE teachers SET password_hash = ? WHERE id = ?", (generate_password_hash(new_pw), tid))
+                    conn.commit()
+                    flash("Teacher password changed.", "success")
+                else:
+                    flash("Teacher password must be at least 6 characters.", "error")
+
+            elif action == "promote":
+                if request.form.get("confirm_word", "").strip().upper() != "PROMOTE":
+                    flash("Type PROMOTE to confirm.", "error")
+                else:
+                    for old, new in (("9th ", "10th "), ("1st Year ", "2nd Year ")):
+                        for program in PROGRAMS:
+                            if program.startswith(old):
+                                conn.execute("UPDATE students SET program = ? WHERE program = ?", (new + program[len(old):], program))
+                    conn.commit()
+                    flash("Students promoted: 9th to 10th, 1st Year to 2nd Year.", "success")
 
             elif action == "delete_admission":
                 adm_id = request.form.get("adm_id", "").strip()
                 if adm_id:
                     conn.execute("DELETE FROM admissions WHERE id = ?", (adm_id,))
                     conn.commit()
-                    flash("Admission request remove kar di gayi.", "success")
+                    flash("Admission request removed.", "success")
 
             elif action == "remove_student":
                 rno = request.form.get("roll_no", "").strip()
@@ -431,7 +566,7 @@ def admin_portal():
                     conn.execute("DELETE FROM students WHERE roll_no = ?", (rno,))
                     conn.execute("DELETE FROM test_results WHERE roll_no = ?", (rno,))
                     conn.commit()
-                    flash(f"Student Roll #{rno} remove kar diya gaya.", "success")
+                    flash(f"Student Roll #{rno} has been removed.", "success")
 
             elif action == "add_teacher":
                 t_name = request.form.get("t_name", "").strip()
@@ -445,19 +580,19 @@ def admin_portal():
                             (t_user, generate_password_hash(t_pass), "", t_name, t_subject),
                         )
                         conn.commit()
-                        flash(f"Teacher '{t_name}' ({t_subject}) add ho gaya.", "success")
+                        flash(f"Teacher '{t_name}' ({t_subject}) has been added.", "success")
                     except PgIntegrityError:
                         conn.rollback()
-                        flash("Yeh teacher username pehle se mojood hai.", "error")
+                        flash("This teacher username already exists.", "error")
                 else:
-                    flash("Teacher ki sab details darj karein.", "error")
+                    flash("Enter all teacher details.", "error")
 
             elif action == "remove_teacher":
                 tid = request.form.get("teacher_id", "").strip()
                 if tid:
                     conn.execute("DELETE FROM teachers WHERE id = ?", (tid,))
                     conn.commit()
-                    flash("Teacher remove kar diya gaya.", "success")
+                    flash("Teacher removed.", "success")
 
             elif action == "admin_add_test":
                 rno = request.form.get("roll_no", "").strip()
@@ -465,23 +600,25 @@ def admin_portal():
                 title = request.form.get("test_title", "").strip()
                 obt = safe_float(request.form.get("obtained_marks"), -1)
                 tot = safe_float(request.form.get("total_marks"), -1)
-                if rno and subj and title and tot > 0 and 0 <= obt <= tot:
+                if not conn.execute("SELECT roll_no FROM students WHERE roll_no = ?", (rno,)).fetchone():
+                    flash(f"Roll No {rno} does not belong to any student.", "error")
+                elif subj and title and tot > 0 and 0 <= obt <= tot:
                     conn.execute(
                         """INSERT INTO test_results (roll_no, subject, test_title, obtained_marks, total_marks, test_date, teacher_name)
                            VALUES (?, ?, ?, ?, ?, ?, ?)""",
                         (rno, subj, title, obt, tot, datetime.now().strftime("%d %b, %Y"), "Admin"),
                     )
                     conn.commit()
-                    flash("Test result add ho gaya.", "success")
+                    flash("Test result added.", "success")
                 else:
-                    flash("Test details ya marks sahi nahi hain.", "error")
+                    flash("Test details or marks are invalid.", "error")
 
             elif action == "delete_test":
                 tid = request.form.get("id", "").strip()
                 if tid:
                     conn.execute("DELETE FROM test_results WHERE id = ?", (tid,))
                     conn.commit()
-                    flash("Test record delete ho gaya.", "success")
+                    flash("Test record deleted.", "success")
 
             elif action == "add_announcement":
                 title = request.form.get("title", "").strip()
@@ -492,7 +629,7 @@ def admin_portal():
                         (title, details, datetime.now().strftime("%d %b, %Y")),
                     )
                     conn.commit()
-                    flash("Announcement publish ho gayi.", "success")
+                    flash("Announcement published.", "success")
 
             elif action == "delete_announcement":
                 aid = request.form.get("id", "").strip()
@@ -511,16 +648,16 @@ def admin_portal():
                         (cls_name, subj, title, link),
                     )
                     conn.commit()
-                    flash("Note add ho gaya.", "success")
+                    flash("Note added.", "success")
                 else:
-                    flash("Note ki sab details aur sahi link (https://...) dein.", "error")
+                    flash("Enter all note details and a valid link (https://...).", "error")
 
             elif action == "delete_note":
                 nid = request.form.get("id", "").strip()
                 if nid:
                     conn.execute("DELETE FROM notes WHERE id = ?", (nid,))
                     conn.commit()
-                    flash("Note delete ho gaya.", "success")
+                    flash("Note deleted.", "success")
 
             return redirect(url_for("admin_portal"))
 
@@ -560,10 +697,21 @@ def admin_portal():
         )
         student_reports.append(report)
 
+    top_students = sorted(
+        (r for r in student_reports if r["total"] > 0),
+        key=lambda r: (r["percentage"], r["total"]),
+        reverse=True,
+    )[:5]
+
+    numeric_rolls = [int(s["roll_no"]) for s in students if s["roll_no"].isdecimal()]
+    next_roll = max(numeric_rolls) + 1 if numeric_rolls else 101
+
     return render_template(
         "admin.html",
         needs_setup=False,
         logged_in=True,
+        next_roll=next_roll,
+        top_students=top_students,
         student_reports=student_reports,
         teachers=teachers,
         all_tests=all_tests,
@@ -571,6 +719,39 @@ def admin_portal():
         announcements=announcements,
         notes=notes,
     )
+
+
+def csv_safe(value):
+    # Stop spreadsheet apps running a typed value as a formula
+    text = str(value)
+    return "'" + text if text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
+
+
+EXPORTS = {
+    "students": ("students", ["roll_no", "name", "father_name", "program", "phone"]),
+    "marks": ("test_results", ["roll_no", "subject", "test_title", "obtained_marks", "total_marks", "test_date", "teacher_name"]),
+}
+
+
+@app.route("/admin/export/<what>")
+def admin_export(what):
+    if not session.get("admin_ok"):
+        return redirect(url_for("admin_portal"))
+    if what not in EXPORTS:
+        return "Not found", 404
+    table, columns = EXPORTS[what]
+    conn = get_db()
+    try:
+        rows = conn.execute(f"SELECT {', '.join(columns)} FROM {table} ORDER BY roll_no").fetchall()
+    finally:
+        conn.close()
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(columns)
+    for row in rows:
+        writer.writerow([csv_safe(row[c]) for c in columns])
+    return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename={what}.csv"})
 
 
 @app.route("/admin/logout")
