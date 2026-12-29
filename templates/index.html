@@ -42,9 +42,7 @@
                         class="px-3.5 py-2 rounded-lg transition {{ 'bg-amber-500 text-slate-950' if active_tab == 'report' else 'bg-slate-800 text-white' }}">
                     Student Report
                 </button>
-                {% if session.get('t_id') or session.get('admin_ok') %}
                 <a href="/teacher" class="px-3.5 py-2 rounded-lg bg-indigo-700 text-white">Teacher</a>
-                {% endif %}
                 {% if session.get('admin_ok') %}
                 <a href="/admin" class="px-3.5 py-2 rounded-lg bg-slate-700 text-amber-300">Admin</a>
                 {% endif %}

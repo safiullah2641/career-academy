@@ -16,6 +16,16 @@
       body .bg-indigo-50{background-color:#eaf0fb!important}
       body .text-indigo-950,body .text-indigo-700{color:#132a52!important}
       body .bg-emerald-600{background-color:#1d5fc4!important}
+      summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+      @media (max-width:640px){
+        table,tbody,tr,td{display:block;width:100%}
+        thead{display:none}
+        tbody tr{border:1px solid #d6d8de;border-radius:12px;margin-bottom:10px;padding:6px 10px;background:#fff}
+        tbody td{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0!important;text-align:right;overflow-wrap:anywhere}
+        tbody td::before{content:attr(data-label);font-weight:700;font-size:.7rem;text-transform:uppercase;color:#5b6578;text-align:left}
+        td form{justify-content:flex-end;flex-wrap:wrap}
+        td input{max-width:160px}
+      }
     </style>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;600;700&family=Zilla+Slab:wght@600;700&display=swap">
 </head>
@@ -69,7 +79,8 @@
         </div>
 
         <div class="bg-white rounded-2xl shadow p-6">
-            <h3 class="text-lg font-extrabold mb-3">{{ teacher_subject }} Tests Added</h3>
+            <details>
+                <summary>&#128193; {{ teacher_subject }} Tests Added ({{ my_tests|length }})</summary>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-left">
                     <thead class="bg-indigo-50 font-bold">
@@ -92,8 +103,15 @@
                     </tbody>
                 </table>
             </div>
+            </details>
         </div>
     </div>
     {% endif %}
+    <script>
+        document.querySelectorAll('table').forEach(t => {
+            const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+            t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => td.dataset.label = heads[i] || ''));
+        });
+    </script>
 </body>
 </html>
