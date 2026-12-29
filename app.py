@@ -1,5 +1,6 @@
 import os
 import re
+import secrets
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -16,7 +17,8 @@ else:
     from sqlite3 import IntegrityError as PgIntegrityError
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "career_academy_final_clean_2026")
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 
 class DictRow(dict):
@@ -159,6 +161,9 @@ def init_db():
                     datetime.now().strftime("%d %b, %Y"),
                 ),
             )
+
+        # Purane plain-text passwords saaf karein
+        c.execute("UPDATE teachers SET password_plain = ''")
 
         conn.commit()
     finally:
@@ -437,7 +442,7 @@ def admin_portal():
                     try:
                         conn.execute(
                             "INSERT INTO teachers (username, password_hash, password_plain, name, subject) VALUES (?, ?, ?, ?, ?)",
-                            (t_user, generate_password_hash(t_pass), t_pass, t_name, t_subject),
+                            (t_user, generate_password_hash(t_pass), "", t_name, t_subject),
                         )
                         conn.commit()
                         flash(f"Teacher '{t_name}' ({t_subject}) add ho gaya.", "success")
@@ -499,4 +504,80 @@ def admin_portal():
                 cls_name = request.form.get("class_name", "").strip()
                 subj = request.form.get("subject", "").strip()
                 title = request.form.get("title", "").strip()
-                link = request.form.get("link", "").strip(
+                link = request.form.get("link", "").strip()
+                if cls_name and subj and title and link.startswith(("http://", "https://")):
+                    conn.execute(
+                        "INSERT INTO notes (class_name, subject, title, link) VALUES (?, ?, ?, ?)",
+                        (cls_name, subj, title, link),
+                    )
+                    conn.commit()
+                    flash("Note add ho gaya.", "success")
+                else:
+                    flash("Note ki sab details aur sahi link (https://...) dein.", "error")
+
+            elif action == "delete_note":
+                nid = request.form.get("id", "").strip()
+                if nid:
+                    conn.execute("DELETE FROM notes WHERE id = ?", (nid,))
+                    conn.commit()
+                    flash("Note delete ho gaya.", "success")
+
+            return redirect(url_for("admin_portal"))
+
+        students = conn.execute("SELECT * FROM students ORDER BY roll_no").fetchall()
+        all_tests = conn.execute("SELECT * FROM test_results ORDER BY id DESC").fetchall()
+        teachers = conn.execute("SELECT id, username, name, subject FROM teachers ORDER BY id DESC").fetchall()
+        admissions = conn.execute("SELECT * FROM admissions ORDER BY id DESC").fetchall()
+        announcements = conn.execute("SELECT * FROM announcements ORDER BY id DESC").fetchall()
+        notes = conn.execute("SELECT * FROM notes ORDER BY id DESC").fetchall()
+    finally:
+        conn.close()
+
+    student_reports = []
+    for stu in students:
+        tests = [t for t in all_tests if t["roll_no"] == stu["roll_no"]]
+        obtained = sum(t["obtained_marks"] for t in tests)
+        total = sum(t["total_marks"] for t in tests)
+
+        subjects = {}
+        for t in tests:
+            marks = subjects.setdefault(t["subject"], [0.0, 0.0])
+            marks[0] += t["obtained_marks"]
+            marks[1] += t["total_marks"]
+        weak = [name for name, (o, m) in subjects.items() if m > 0 and o / m * 100 < 60]
+
+        report = dict(
+            roll_no=stu["roll_no"],
+            name=stu["name"],
+            father_name=stu["father_name"],
+            program=stu["program"],
+            phone=stu["phone"],
+            obtained=obtained,
+            total=total,
+            tests_count=len(tests),
+            percentage=round(obtained / total * 100, 1) if total > 0 else 0,
+            weak_books=", ".join(weak) or "None",
+        )
+        student_reports.append(report)
+
+    return render_template(
+        "admin.html",
+        needs_setup=False,
+        logged_in=True,
+        student_reports=student_reports,
+        teachers=teachers,
+        all_tests=all_tests,
+        admissions=admissions,
+        announcements=announcements,
+        notes=notes,
+    )
+
+
+@app.route("/admin/logout")
+def admin_logout():
+    session.pop("admin_ok", None)
+    return redirect(url_for("admin_portal"))
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
