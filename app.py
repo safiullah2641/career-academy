@@ -5,9 +5,10 @@ import os
 import re
 import secrets
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from flask import Flask, Response, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
+from flask_wtf.csrf import CSRFProtect, CSRFError
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 USE_POSTGRES = bool(DATABASE_URL)
@@ -22,7 +23,28 @@ else:
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config.update(
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL")),
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=2),
+    WTF_CSRF_TIME_LIMIT=None,  # token session ke saath hi khatam hota hai
+)
+csrf = CSRFProtect(app)
+
+
+@app.errorhandler(CSRFError)
+def csrf_failed(error):
+    flash("Page expired. Please try again.", "error")
+    return redirect(request.path)
+
+
+@app.after_request
+def security_headers(response):
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 
 PROGRAMS = [
@@ -417,6 +439,7 @@ def teacher_portal():
             if too_many_attempts(conn, key):
                 flash("Too many wrong attempts. Please try again after 15 minutes.", "error")
             elif teacher and check_password_hash(teacher["password_hash"], password):
+                session.permanent = True
                 session["t_id"] = teacher["id"]
                 session["t_name"] = teacher["name"]
                 session["t_subject"] = teacher["subject"]
@@ -504,6 +527,7 @@ def admin_portal():
                         (generate_password_hash(new_pw),),
                     )
                     conn.commit()
+                    session.permanent = True
                     session["admin_ok"] = True
                     flash("Admin password has been set!", "success")
                 return redirect(url_for("admin_portal"))
@@ -514,6 +538,7 @@ def admin_portal():
                 if too_many_attempts(conn, key):
                     flash("Too many wrong attempts. Please try again after 15 minutes.", "error")
                 elif pw and check_password_hash(cfg["password_hash"], pw):
+                    session.permanent = True
                     session["admin_ok"] = True
                 else:
                     record_failure(conn, key)
