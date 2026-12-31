@@ -1,12 +1,19 @@
+import base64
 import csv
+import hashlib
 import io
+import json
 import math
 import os
 import re
 import secrets
 import time
 from datetime import datetime, timedelta
-from flask import Flask, Response, render_template, request, redirect, url_for, session, flash
+from urllib.parse import urlsplit
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+from flask import Flask, Response, jsonify, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, CSRFError
 
@@ -236,6 +243,19 @@ def init_db():
             attempted_at REAL NOT NULL
         )""")
 
+        c.execute("""CREATE TABLE IF NOT EXISTS login_locks (
+            attempt_key TEXT PRIMARY KEY,
+            fails INTEGER NOT NULL,
+            locked_until INTEGER NOT NULL
+        )""")
+
+        c.execute("""CREATE TABLE IF NOT EXISTS fingerprints (
+            credential_id TEXT PRIMARY KEY,
+            owner TEXT NOT NULL,
+            public_key TEXT NOT NULL,
+            sign_count INTEGER NOT NULL
+        )""")
+
         if c.execute("SELECT COUNT(*) AS cnt FROM announcements").fetchone()["cnt"] == 0:
             c.execute(
                 "INSERT INTO announcements (title, details, date_posted) VALUES (?, ?, ?)",
@@ -273,6 +293,44 @@ def record_failure(conn, key):
         (key, time.time() - 1700000000),
     )
     conn.commit()
+
+
+# Admin aur teacher login: 6 ghalat password ke baad kuch second ka timer
+LOGIN_TRIES = 6
+LOCK_SECONDS = 30
+
+
+def lock_remaining(conn, key):
+    row = conn.execute("SELECT locked_until FROM login_locks WHERE attempt_key = ?", (key,)).fetchone()
+    return max(0, row["locked_until"] - int(time.time())) if row else 0
+
+
+def login_failed(conn, key, role):
+    conn.execute(
+        """INSERT INTO login_locks (attempt_key, fails, locked_until) VALUES (?, 1, 0)
+           ON CONFLICT(attempt_key) DO UPDATE SET fails = login_locks.fails + 1""",
+        (key,),
+    )
+    fails = conn.execute("SELECT fails FROM login_locks WHERE attempt_key = ?", (key,)).fetchone()["fails"]
+    if fails >= LOGIN_TRIES:
+        until = int(time.time()) + LOCK_SECONDS
+        conn.execute("UPDATE login_locks SET fails = 0, locked_until = ? WHERE attempt_key = ?", (until, key))
+        session["lock_" + role] = until
+        flash(f"Too many wrong attempts. Please wait {LOCK_SECONDS} seconds.", "error")
+    else:
+        flash(f"Wrong username or password! {LOGIN_TRIES - fails} tries left." if role == "teacher"
+              else f"Wrong admin password! {LOGIN_TRIES - fails} tries left.", "error")
+    conn.commit()
+
+
+def login_passed(conn, key, role):
+    conn.execute("DELETE FROM login_locks WHERE attempt_key = ?", (key,))
+    conn.commit()
+    session.pop("lock_" + role, None)
+
+
+def lock_seconds_left(role):
+    return max(0, session.get("lock_" + role, 0) - int(time.time()))
 
 
 def client_ip():
@@ -436,17 +494,15 @@ def teacher_portal():
             password = request.form.get("password", "").strip()
             teacher = conn.execute("SELECT * FROM teachers WHERE username = ?", (username,)).fetchone()
             key = "teacher:" + client_ip() + ":" + username.lower()
-            if too_many_attempts(conn, key):
-                flash("Too many wrong attempts. Please try again after 15 minutes.", "error")
+            wait = lock_remaining(conn, key)
+            if wait:
+                session["lock_teacher"] = int(time.time()) + wait
+                flash(f"Too many wrong attempts. Please wait {wait} seconds.", "error")
             elif teacher and check_password_hash(teacher["password_hash"], password):
-                session.permanent = True
-                session["t_id"] = teacher["id"]
-                session["t_name"] = teacher["name"]
-                session["t_subject"] = teacher["subject"]
-                flash(f"Welcome {teacher['name']} ({teacher['subject']})", "success")
+                login_passed(conn, key, "teacher")
+                sign_in_teacher(teacher)
             else:
-                record_failure(conn, key)
-                flash("Wrong teacher username or password!", "error")
+                login_failed(conn, key, "teacher")
             return redirect(url_for("teacher_portal"))
 
         if session.get("t_id") and not conn.execute("SELECT id FROM teachers WHERE id = ?", (session["t_id"],)).fetchone():
@@ -454,7 +510,7 @@ def teacher_portal():
                 session.pop(k, None)
 
         if not session.get("t_id"):
-            return render_template("teacher.html", logged_in=False)
+            return render_template("teacher.html", logged_in=False, lock_seconds=lock_seconds_left("teacher"))
 
         t_subject = session.get("t_subject", "")
         t_name = session.get("t_name", "")
@@ -481,6 +537,21 @@ def teacher_portal():
                 flash(f"{t_subject} test result saved for Roll #{roll_no}.", "success")
             return redirect(url_for("teacher_portal"))
 
+        if request.method == "POST" and request.form.get("form_type") == "add_note":
+            cls_name = request.form.get("class_name", "").strip()
+            title = request.form.get("title", "").strip()
+            link = request.form.get("link", "").strip()
+            if cls_name in NOTE_CLASSES and title and link.startswith(("http://", "https://")):
+                conn.execute(
+                    "INSERT INTO notes (class_name, subject, title, link) VALUES (?, ?, ?, ?)",
+                    (cls_name, t_subject, title, link),
+                )
+                conn.commit()
+                flash("Notes saved.", "success")
+            else:
+                flash("Enter all note details and a valid link (https://...).", "error")
+            return redirect(url_for("teacher_portal"))
+
         my_tests = conn.execute(
             "SELECT * FROM test_results WHERE LOWER(subject) = LOWER(?) ORDER BY id DESC",
             (t_subject,),
@@ -495,6 +566,165 @@ def teacher_portal():
         teacher_subject=t_subject,
         my_tests=my_tests,
     )
+
+
+def sign_in_teacher(teacher):
+    session.permanent = True
+    session["t_id"] = teacher["id"]
+    session["t_name"] = teacher["name"]
+    session["t_subject"] = teacher["subject"]
+    flash(f"Welcome {teacher['name']} ({teacher['subject']})", "success")
+
+
+# ---------- Fingerprint login (WebAuthn) ----------
+# Fingerprint phone ke andar hi rehta hai; server sirf public key save karta hai.
+
+def b64u(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def unb64u(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def rp_id():
+    return urlsplit("//" + request.host).hostname
+
+
+def check_client_data(raw, expected_type, challenge):
+    data = json.loads(raw)
+    origin = urlsplit(data["origin"])
+    secure = origin.scheme == "https" or origin.hostname == "localhost"
+    if data["type"] != expected_type or data["challenge"] != challenge or origin.netloc != request.host or not secure:
+        raise ValueError("client data")
+
+
+def check_auth_data(auth):
+    # rpId hash, user present (0x01) aur user verified (0x04) zaroori hain
+    if len(auth) < 37 or auth[:32] != hashlib.sha256(rp_id().encode()).digest() or auth[32] & 0x05 != 0x05:
+        raise ValueError("authenticator data")
+    return int.from_bytes(auth[33:37], "big")
+
+
+@app.route("/<any(admin, teacher):role>/webauthn/<any(register, login):mode>/options", methods=["POST"])
+def fingerprint_options(role, mode):
+    challenge = b64u(secrets.token_bytes(32))
+    if mode == "login":
+        session["wa_" + role + mode] = [challenge, int(time.time())]
+        return jsonify(challenge=challenge, rpId=rp_id(), userVerification="required", timeout=60000)
+
+    if role == "admin":
+        if not session.get("admin_ok"):
+            return jsonify(error="Pehle password se login karo."), 401
+        owner, name = "admin", "Career Academy Admin"
+    else:
+        if not session.get("t_id"):
+            return jsonify(error="Pehle password se login karo."), 401
+        owner, name = "teacher:" + str(session["t_id"]), session.get("t_name", "Teacher") + " (Teacher)"
+    conn = get_db()
+    try:
+        saved = conn.execute("SELECT credential_id FROM fingerprints WHERE owner = ?", (owner,)).fetchall()
+    finally:
+        conn.close()
+    session["wa_" + role + mode] = [challenge, int(time.time())]
+    return jsonify(
+        challenge=challenge,
+        rp={"id": rp_id(), "name": "Career Academy"},
+        user={"id": b64u(owner.encode()), "name": name, "displayName": name},
+        pubKeyCredParams=[{"type": "public-key", "alg": -7}, {"type": "public-key", "alg": -257}],
+        authenticatorSelection={"authenticatorAttachment": "platform", "residentKey": "required",
+                                "requireResidentKey": True, "userVerification": "required"},
+        excludeCredentials=[{"type": "public-key", "id": r["credential_id"]} for r in saved],
+        attestation="none",
+        timeout=60000,
+    )
+
+
+@app.route("/<any(admin, teacher):role>/webauthn/<any(register, login):mode>/verify", methods=["POST"])
+def fingerprint_verify(role, mode):
+    challenge, made_at = session.pop("wa_" + role + mode, ("", 0))
+    if mode == "register" and not session.get("admin_ok" if role == "admin" else "t_id"):
+        return jsonify(error="Pehle password se login karo."), 401
+    if not challenge or time.time() - made_at > 120:
+        return jsonify(error="Time khatam ho gaya, dobara try karo."), 400
+
+    conn = get_db()
+    try:
+        body = request.get_json()
+        client_data = unb64u(body["clientDataJSON"])
+        auth = unb64u(body["authenticatorData"])
+        check_client_data(client_data, "webauthn.create" if mode == "register" else "webauthn.get", challenge)
+        count = check_auth_data(auth)
+
+        if mode == "register":
+            if not auth[32] & 0x40:
+                raise ValueError("no credential")
+            length = int.from_bytes(auth[53:55], "big")
+            credential_id = b64u(auth[55:55 + length])
+            public_key = unb64u(body["publicKey"])
+            if not isinstance(serialization.load_der_public_key(public_key), (ec.EllipticCurvePublicKey, rsa.RSAPublicKey)):
+                raise ValueError("key type")
+            owner = "admin" if role == "admin" else "teacher:" + str(session["t_id"])
+            conn.execute(
+                "INSERT INTO fingerprints (credential_id, owner, public_key, sign_count) VALUES (?, ?, ?, ?)",
+                (credential_id, owner, b64u(public_key), count),
+            )
+            conn.commit()
+            return jsonify(ok=True)
+
+        saved = conn.execute("SELECT * FROM fingerprints WHERE credential_id = ?", (body["id"],)).fetchone()
+        if not saved or (saved["owner"] == "admin") != (role == "admin"):
+            return jsonify(error="Ye fingerprint yahan register nahi hai. Password se login karke add karo."), 400
+        key = serialization.load_der_public_key(unb64u(saved["public_key"]))
+        signed = auth + hashlib.sha256(client_data).digest()
+        signature = unb64u(body["signature"])
+        if isinstance(key, ec.EllipticCurvePublicKey):
+            key.verify(signature, signed, ec.ECDSA(hashes.SHA256()))
+        else:
+            key.verify(signature, signed, padding.PKCS1v15(), hashes.SHA256())
+        if saved["sign_count"] and count <= saved["sign_count"]:
+            raise ValueError("sign count")
+        conn.execute("UPDATE fingerprints SET sign_count = ? WHERE credential_id = ?", (count, body["id"]))
+        conn.commit()
+
+        if role == "admin":
+            session.permanent = True
+            session["admin_ok"] = True
+        else:
+            teacher = conn.execute("SELECT * FROM teachers WHERE id = ?",
+                                   (int(saved["owner"].split(":")[1]),)).fetchone()
+            if not teacher:
+                return jsonify(error="Teacher account nahi mila."), 400
+            sign_in_teacher(teacher)
+        return jsonify(ok=True)
+    except (KeyError, TypeError, ValueError, IndexError, InvalidSignature, PgIntegrityError):
+        return jsonify(error="Fingerprint verify nahi hua, dobara try karo."), 400
+    finally:
+        conn.close()
+
+
+@app.route("/teacher/export")
+def teacher_export():
+    if not session.get("t_id"):
+        return redirect(url_for("teacher_portal"))
+    columns = EXPORTS["marks"][1]
+    conn = get_db()
+    try:
+        if not conn.execute("SELECT id FROM teachers WHERE id = ?", (session["t_id"],)).fetchone():
+            return redirect(url_for("teacher_portal"))
+        rows = conn.execute(
+            f"SELECT {', '.join(columns)} FROM test_results WHERE LOWER(subject) = LOWER(?) ORDER BY roll_no",
+            (session.get("t_subject", ""),),
+        ).fetchall()
+    finally:
+        conn.close()
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(columns)
+    for row in rows:
+        writer.writerow([csv_safe(row[c]) for c in columns])
+    return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=my-tests.csv"})
 
 
 @app.route("/teacher/logout")
@@ -535,21 +765,24 @@ def admin_portal():
             if form_type == "admin_login" and not needs_setup:
                 pw = request.form.get("password", "")
                 key = "admin:" + client_ip()
-                if too_many_attempts(conn, key):
-                    flash("Too many wrong attempts. Please try again after 15 minutes.", "error")
+                wait = lock_remaining(conn, key)
+                if wait:
+                    session["lock_admin"] = int(time.time()) + wait
+                    flash(f"Too many wrong attempts. Please wait {wait} seconds.", "error")
                 elif pw and check_password_hash(cfg["password_hash"], pw):
+                    login_passed(conn, key, "admin")
                     session.permanent = True
                     session["admin_ok"] = True
                 else:
-                    record_failure(conn, key)
-                    flash("Wrong admin password!", "error")
+                    login_failed(conn, key, "admin")
                 return redirect(url_for("admin_portal"))
 
         if needs_setup:
             return render_template("admin.html", needs_setup=True, logged_in=False)
 
         if not session.get("admin_ok"):
-            return render_template("admin.html", needs_setup=False, logged_in=False)
+            return render_template("admin.html", needs_setup=False, logged_in=False,
+                                   lock_seconds=lock_seconds_left("admin"))
 
         if request.method == "POST":
             action = request.form.get("action", "")
@@ -613,6 +846,7 @@ def admin_portal():
                     flash("New password must be at least 8 characters.", "error")
                 else:
                     conn.execute("UPDATE admin_config SET password_hash = ? WHERE id = 1", (generate_password_hash(new_pw),))
+                    conn.execute("DELETE FROM fingerprints WHERE owner = ?", ("admin",))
                     conn.commit()
                     flash("Admin password changed.", "success")
 
@@ -621,6 +855,7 @@ def admin_portal():
                 new_pw = request.form.get("new_password", "").strip()
                 if tid.isdigit() and len(new_pw) >= 6:
                     conn.execute("UPDATE teachers SET password_hash = ? WHERE id = ?", (generate_password_hash(new_pw), tid))
+                    conn.execute("DELETE FROM fingerprints WHERE owner = ?", ("teacher:" + tid,))
                     conn.commit()
                     flash("Teacher password changed.", "success")
                 else:
@@ -675,6 +910,7 @@ def admin_portal():
                 tid = request.form.get("teacher_id", "").strip()
                 if tid:
                     conn.execute("DELETE FROM teachers WHERE id = ?", (tid,))
+                    conn.execute("DELETE FROM fingerprints WHERE owner = ?", ("teacher:" + tid,))
                     conn.commit()
                     flash("Teacher removed.", "success")
 
