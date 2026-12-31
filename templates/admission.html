@@ -1,6 +1,0 @@
-{% extends "base.html" %}{% set home_url=url_for('adm') %}{% set label='1. Student Admission' %}{% block nav %}<a href="{{ url_for('adm') }}">Admission</a>{% endblock %}{% block body %}
-<div class="box" style="max-width:600px;margin:0 auto"><h2>Student Admission Request</h2>
-<form method="POST"><div class="field"><label>Student Name</label><input name="full_name" required></div>
-<div class="field"><label>Father's Name</label><input name="father_name" required></div>
-<div class="field"><label>Class</label><select name="student_class" required><option value="">-- Select Class --</option>{% for c in classes %}<option>{{ c }}</option>{% endfor %}</select></div>
-<div class="field"><label>Phone</label><input name="phone" required></div><button class="btn">Send Admission Request</button></form></div>{% endblock %}
