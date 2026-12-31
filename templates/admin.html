@@ -169,8 +169,10 @@ body .scene.lamp-on .lamp-card{background:#232d40!important;box-shadow:0 14px 36
 <input type="hidden" name="form_type" value="admin_login">
 <input type="password" data-pw name="password" placeholder="Password" required autocomplete="current-password">
 <label><input type="checkbox" data-show> Show password</label>
-<button type="submit">Sign in</button>
+<button type="submit" data-lock="{{ lock_seconds|default(0) }}">Sign in</button>
 </form>
+<button type="button" id="fp-login" class="fp-btn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5.5a10 10 0 0 1 14 0M3.5 10a9 9 0 0 1 17 0v3M6.5 19c-1-2-1.5-4-1.5-7a7 7 0 0 1 14 0c0 2 0 3-.5 4.5M9 21c-1.5-3-2-5.5-2-9a5 5 0 0 1 10 0c0 4-.5 6-1.5 8.5M12 12c0 4-.5 6.5-1.500 9"/></svg><span>Fingerprint login</span></button>
+<p id="fp-msg" class="fp-msg" role="status"></p>
 </div>
 </div>
     {% else %}
@@ -182,7 +184,7 @@ body .scene.lamp-on .lamp-card{background:#232d40!important;box-shadow:0 14px 36
             {% endfor %}
         </div>
         <div class="jump">
-            <a href="#top">Top Students</a><a href="#inquiries">Admissions</a><a href="#students">Students</a><a href="#student-entry-box">Add Student</a><a href="#tests">Tests</a><a href="#backup">Backup</a><a href="#promote">Promotion</a><a href="#security">Password</a>
+            <a href="#top">Top Students</a><a href="#inquiries">Admissions</a><a href="#students">Students</a><a href="#student-entry-box">Add Student</a><a href="#tests">Tests</a><a href="#backup">Backup</a><a href="#promote">Promotion</a><a href="#security">Password</a><a href="#fingerprint">Fingerprint</a>
         </div>
     
         <div id="top" class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
@@ -455,6 +457,12 @@ body .scene.lamp-on .lamp-card{background:#232d40!important;box-shadow:0 14px 36
             </form>
         </div>
 
+        <div id="fingerprint" class="bg-slate-800 border border-slate-700 rounded-2xl p-6">
+            <h3 class="text-lg font-bold text-amber-400 mb-3">Fingerprint Login</h3>
+            <button type="button" id="fp-register" class="fp-btn bg-indigo-600 text-white font-bold rounded-lg"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5.5a10 10 0 0 1 14 0M3.5 10a9 9 0 0 1 17 0v3M6.5 19c-1-2-1.5-4-1.5-7a7 7 0 0 1 14 0c0 2 0 3-.5 4.5M9 21c-1.5-3-2-5.5-2-9a5 5 0 0 1 10 0c0 4-.5 6-1.5 8.5M12 12c0 4-.5 6.5-1.500 9"/></svg><span>Fingerprint add karo</span></button>
+            <p id="fp-msg" class="fp-msg" role="status"></p>
+        </div>
+
         <div id="security" class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
             <h3 class="font-bold text-amber-400 mb-3">Change Admin Password</h3>
             <form method="POST" class="space-y-2">
@@ -552,6 +560,101 @@ body .scene.lamp-on .lamp-card{background:#232d40!important;box-shadow:0 14px 36
     card.querySelectorAll('[data-pw]').forEach(function (i) { i.type = show.checked ? 'text' : 'password'; });
   });
   set(!!document.querySelector('[data-flash]'));
+})();
+</script>
+<style>
+.fp-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;margin:10px 0 0;padding:0 6px;line-height:1.2;white-space:nowrap}
+.fp-btn svg{flex:none;display:block}
+.fp-msg{text-align:center;font-size:13px;margin:8px 0 0;min-height:18px}
+body .scene .lamp-card button.fp-btn{background:transparent!important;color:#c9def5!important;border:1.5px solid #c9def5!important}
+body .scene .lamp-card button:disabled{opacity:.55;cursor:wait}
+</style>
+<script>
+/* Fingerprint + password timer */
+(function(){
+  var ROLE='admin', msg=document.getElementById('fp-msg');
+  var left=+(document.querySelector('[data-lock]')||{dataset:{}}).dataset.lock||0;
+  if(left){
+    var sb=document.querySelector('[data-lock]'),end=Date.now()+left*1000;
+    sb.disabled=true;
+    (function tick(){
+      var s=Math.ceil((end-Date.now())/1000);
+      if(s>0){sb.textContent='Wait '+s+'s';setTimeout(tick,250)}else{sb.textContent='Sign in';sb.disabled=false}
+    })();
+  }
+  function dec(s){s=s.replace(/-/g,'+').replace(/_/g,'/');var b=atob(s+'==='.slice((s.length+3)%4));return Uint8Array.from(b,function(c){return c.charCodeAt(0)})}
+  function enc(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+  async function send(path,body){
+    var r=await fetch('/'+ROLE+'/webauthn/'+path,{method:'POST',credentials:'same-origin',
+      headers:{'Content-Type':'application/json','X-CSRFToken':'{{ csrf_token() }}'},body:JSON.stringify(body||{})});
+    var j=await r.json().catch(function(){return{}});
+    if(!r.ok||j.error||!(j.ok||j.challenge))throw new Error(j.error||'Page refresh karke dobara try karo.');
+    return j;
+  }
+  async function run(btn,mode){
+    if(!window.PublicKeyCredential){msg.textContent='Is browser mein fingerprint nahi chalta. Chrome ya Safari mein https:// link kholo.';return}
+    btn.disabled=true;msg.textContent='Fingerprint lagao...';
+    try{
+      var o=await send(mode+'/options');
+      o.challenge=dec(o.challenge);
+      if(mode==='register'){
+        o.user.id=dec(o.user.id);
+        o.excludeCredentials.forEach(function(c){c.id=dec(c.id)});
+        var c=await navigator.credentials.create({publicKey:o});
+        await send('register/verify',{clientDataJSON:enc(c.response.clientDataJSON),
+          authenticatorData:enc(c.response.getAuthenticatorData()),publicKey:enc(c.response.getPublicKey())});
+        msg.textContent='Fingerprint save ho gaya. Agli baar fingerprint se login karo.';
+      }else{
+        var a=await navigator.credentials.get({publicKey:o});
+        await send('login/verify',{id:enc(a.rawId),clientDataJSON:enc(a.response.clientDataJSON),
+          authenticatorData:enc(a.response.authenticatorData),signature:enc(a.response.signature)});
+        location.href='/'+ROLE;return;
+      }
+    }catch(e){
+      msg.textContent=e.name==='NotAllowedError'?'Fingerprint cancel ho gaya.':
+        e.name==='InvalidStateError'?'Is device ka fingerprint pehle se save hai.':e.message;
+    }
+    btn.disabled=false;
+  }
+  var add=document.getElementById('fp-register'),go=document.getElementById('fp-login');
+  if(add)add.onclick=function(){run(add,'register')};
+  if(go)go.onclick=function(){run(go,'login')};
+})();
+</script>
+<style>
+.magnet{transition:translate .2s ease-out,scale .15s}.magnet:active{scale:.95}
+mt-t{display:inline-block}.magnet>*{transition:translate .2s ease-out;pointer-events:none}
+</style>
+<script>
+(function(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  var SEL='button:not(.cord),a.btn,nav a,input[type=submit]',cur=null;
+  document.querySelectorAll(SEL).forEach(function(b){
+    b.classList.add('magnet');
+    if(getComputedStyle(b).display==='inline')b.style.display='inline-block';
+    [].slice.call(b.childNodes).forEach(function(n){
+      if(n.nodeType===3&&n.textContent.trim()){var t=document.createElement('mt-t');b.replaceChild(t,n);t.appendChild(n)}
+    });
+  });
+  function set(b,x,y){
+    b.style.translate=x+'px '+y+'px';
+    [].forEach.call(b.children,function(c){c.style.translate=x*.6+'px '+y*.6+'px'});
+  }
+  function reset(){if(cur){set(cur,0,0);cur=null}}
+  function move(e){
+    var best=null,d=1e9,bx=0,by=0;
+    document.querySelectorAll('.magnet').forEach(function(b){
+      var r=b.getBoundingClientRect();if(!r.width)return;
+      var o=(b.style.translate||'0 0').split(' '),
+          x=e.clientX-(r.left-(parseFloat(o[0])||0)+r.width/2),y=e.clientY-(r.top-(parseFloat(o[1])||0)+r.height/2);
+      if(Math.abs(x)<r.width/2+30&&Math.abs(y)<r.height/2+30&&Math.hypot(x,y)<d){best=b;d=Math.hypot(x,y);bx=x;by=y}
+    });
+    if(best!==cur)reset();
+    if(best){cur=best;set(best,Math.max(-10,Math.min(10,bx*.2)),Math.max(-8,Math.min(8,by*.35)))}
+  }
+  addEventListener('pointermove',move);addEventListener('pointerdown',move);
+  addEventListener('pointerup',function(){setTimeout(reset,220)});addEventListener('pointercancel',reset);
+  addEventListener('scroll',reset,{passive:true});
 })();
 </script>
 </body>
