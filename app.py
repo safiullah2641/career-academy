@@ -46,11 +46,27 @@ def csrf_failed(error):
     return redirect(request.path)
 
 
+# Sirf in jagahon se script, style aur font load ho sakte hain
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
+
+
 @app.after_request
 def security_headers(response):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Content-Security-Policy"] = CSP
     return response
 
 
@@ -1076,6 +1092,13 @@ def admin_export(what):
         writer.writerow([csv_safe(row[c]) for c in columns])
     return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f"attachment; filename={what}.csv"})
+
+
+@app.route("/<any(admin, teacher):role>/keepalive")
+def keepalive(role):
+    # Kaam ke dauran page session zinda rakhne ke liye yahan ping karta hai
+    ok = session.get("admin_ok" if role == "admin" else "t_id")
+    return ("", 204 if ok else 401)
 
 
 @app.route("/admin/logout")
