@@ -9,9 +9,9 @@
       body{font-family:"Hind",system-ui,sans-serif;background:#f4f6fb!important}
       h1,h2,h3{font-family:"Zilla Slab",Georgia,serif}
       input,select,textarea{min-height:44px;font-size:16px!important;border-radius:10px!important}
-      input:focus,select:focus,textarea:focus{outline:3px solid #f2b705}
+      input:focus,select:focus,textarea:focus{outline:3px solid #d9b45b}
       button{min-height:40px}
-      body nav{background:#132a52!important;border-bottom:5px solid #f2b705}
+      body nav{background:#132a52!important;border-bottom:5px solid #d9b45b}
       body .bg-indigo-950,body .bg-indigo-800,body .bg-indigo-700{background-color:#132a52!important}
       body .bg-indigo-50{background-color:#eaf0fb!important}
       body .text-indigo-950,body .text-indigo-700{color:#132a52!important}
@@ -125,49 +125,82 @@ body .scene.lamp-on .lamp-card{background:#232d40!important;box-shadow:0 14px 36
 </div>
 </div>
     {% else %}
-    <div class="max-w-4xl mx-auto px-4 py-8 space-y-8">
-        <div class="bg-white rounded-2xl shadow p-6 border-l-4 border-indigo-600">
-            <h2 class="text-xl font-extrabold text-indigo-950 mb-4">Add Test Result — {{ teacher_subject }}</h2>
-            <form method="POST" class="grid sm:grid-cols-2 gap-4">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="form_type" value="add_test">
-                <input type="text" name="roll_no" placeholder="Student Roll No" required class="px-4 py-2.5 border rounded-xl">
-                <input type="text" name="test_title" placeholder="Test Title (e.g. Chapter 1 Test)" required class="px-4 py-2.5 border rounded-xl">
-                <input type="number" step="0.5" name="obtained_marks" placeholder="Obtained Marks" required class="px-4 py-2.5 border rounded-xl">
-                <input type="number" step="0.5" name="total_marks" placeholder="Total Marks" required class="px-4 py-2.5 border rounded-xl">
-                <input type="text" name="test_date" placeholder="Date (optional)" class="px-4 py-2.5 border rounded-xl sm:col-span-2">
-                <button type="submit" class="sm:col-span-2 bg-indigo-700 text-white font-bold py-3 rounded-xl">Save Test Marks</button>
-            </form>
-        </div>
-
-        <div class="bg-white rounded-2xl shadow p-6">
-            <details>
-                <summary>&#128193; {{ teacher_subject }} Tests Added ({{ my_tests|length }})</summary>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-indigo-50 font-bold">
-                        <tr>
-                            <th class="p-2.5">Roll No</th>
-                            <th class="p-2.5">Test</th>
-                            <th class="p-2.5">Marks</th>
-                            <th class="p-2.5">Date</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for t in my_tests %}
-                        <tr class="border-b">
-                            <td class="p-2.5 font-bold">{{ t.roll_no }}</td>
-                            <td class="p-2.5">{{ t.test_title }}</td>
-                            <td class="p-2.5 font-semibold text-indigo-700">{{ t.obtained_marks }} / {{ t.total_marks }}</td>
-                            <td class="p-2.5 text-slate-500">{{ t.test_date }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            </details>
-        </div>
-    </div>
+<style>
+html body{background:radial-gradient(circle at 85% 8%,rgba(255,223,126,.22),transparent 38%),radial-gradient(circle at 15% 55%,rgba(56,150,230,.42),transparent 45%),radial-gradient(circle at 85% 92%,rgba(40,200,190,.3),transparent 42%),#101a30 fixed!important}
+body nav{background:rgba(255,255,255,.07)!important;border-bottom:2px solid #d9b45b!important}
+.tp{max-width:640px;margin:0 auto;padding:18px 14px 40px}
+html body .tp .glass{background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.3);border-radius:24px;padding:20px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.tp .bar{display:flex;position:relative;margin-bottom:16px;padding:6px!important;border-radius:999px!important}
+.tp .pill{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/3);border-radius:999px;background:#d9b45b;box-shadow:0 4px 18px rgba(255,223,126,.45)}
+.tp .bar button{flex:1;position:relative;min-height:46px;background:none;border:0;color:#e6ebf5;font-weight:700;font-size:14px;transition:color .3s}
+.tp .bar button[aria-selected=true]{color:#101a30}
+.tp form{display:grid;gap:12px}
+.tp input,.tp select{width:100%;padding:0 14px}
+.tp h2{font-size:1.2rem;font-weight:700;margin-bottom:14px}
+html body .tp .save{min-height:52px;border:0;border-radius:999px;background:#d9b45b!important;color:#101a30!important;font-weight:700}
+.tp [hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){}
+</style>
+<main class="tp">
+  <div class="glass bar" role="tablist">
+    <span class="pill"></span>
+    <button type="button" role="tab" aria-selected="true">Add Result</button>
+    <button type="button" role="tab" aria-selected="false">Add Notes</button>
+    <button type="button" role="tab" aria-selected="false">My Tests</button>
+  </div>
+  <section class="glass" role="tabpanel">
+    <h2>Add result: {{ teacher_subject }}</h2>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="form_type" value="add_test">
+      <input name="roll_no" placeholder="Student roll no" required>
+      <input name="test_title" placeholder="Test title (Chapter 1 Test)" required>
+      <input type="number" step="0.5" name="obtained_marks" placeholder="Obtained marks" required>
+      <input type="number" step="0.5" name="total_marks" placeholder="Total marks" required>
+      <input name="test_date" placeholder="Date (optional)">
+      <button class="save magnet">Save result</button>
+    </form>
+  </section>
+  <section class="glass" role="tabpanel" hidden>
+    <h2>Add notes link</h2>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="form_type" value="add_note">
+      <select name="class_name" required aria-label="Class">
+        {% for c in ["9th","10th","1st Year","2nd Year","ADP"] %}<option>{{ c }}</option>{% endfor %}
+      </select>
+      <input name="title" placeholder="Notes title" required>
+      <input type="url" name="link" placeholder="Link (https://...)" required>
+      <button class="save magnet">Save notes</button>
+    </form>
+  </section>
+  <section class="glass" role="tabpanel" hidden>
+    <h2>My tests ({{ my_tests|length }})</h2>
+    <table class="w-full text-sm text-left">
+      <thead><tr><th>Roll No</th><th>Test</th><th>Marks</th><th>Date</th></tr></thead>
+      <tbody>
+      {% for t in my_tests %}<tr><td>{{ t.roll_no }}</td><td>{{ t.test_title }}</td><td>{{ t.obtained_marks }} / {{ t.total_marks }}</td><td>{{ t.test_date }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</main>
+<script>
+(function(){
+  var now=0,tabs=[].slice.call(document.querySelectorAll('.tp [role=tab]')),panels=document.querySelectorAll('.tp [role=tabpanel]'),pill=document.querySelector('.tp .pill');
+  function open(n){
+    tabs.forEach(function(t,i){t.setAttribute('aria-selected',i===n);panels[i].hidden=i!==n});
+    var w='((100% - 12px) / 3)';
+    function k(i,c){return{left:'calc(6px + '+i+' * '+w+')',width:'calc('+c+' * '+w+')'}}
+    pill.style.left=k(n,1).left;
+    if(n!==now&&pill.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
+      pill.animate([k(now,1),k(Math.min(now,n),Math.abs(n-now)+1),k(n,1)],{duration:600,easing:'ease-in-out'});
+    now=n;
+    try{sessionStorage.setItem('tab',n)}catch(e){}
+  }
+  tabs.forEach(function(t,i){t.onclick=function(){open(i)}});
+  try{open(+sessionStorage.getItem('tab')||0)}catch(e){}
+})();
+</script>
     {% endif %}
     <script>
         document.querySelectorAll('table').forEach(t => {
@@ -191,6 +224,80 @@ body .scene.lamp-on .lamp-card{background:#232d40!important;box-shadow:0 14px 36
     card.querySelectorAll('[data-pw]').forEach(function (i) { i.type = show.checked ? 'text' : 'password'; });
   });
   set(!!document.querySelector('[data-flash]'));
+})();
+</script>
+<style>
+.magnet{transition:translate .2s ease-out,scale .15s}.magnet:active{scale:.95}
+mt-t{display:inline-block}.magnet>*{transition:translate .2s ease-out;pointer-events:none}
+</style>
+<script>
+(function(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  var SEL='button:not(.cord),a.btn,nav a,input[type=submit]',cur=null;
+  document.querySelectorAll(SEL).forEach(function(b){
+    b.classList.add('magnet');
+    if(getComputedStyle(b).display==='inline')b.style.display='inline-block';
+    [].slice.call(b.childNodes).forEach(function(n){
+      if(n.nodeType===3&&n.textContent.trim()){var t=document.createElement('mt-t');b.replaceChild(t,n);t.appendChild(n)}
+    });
+  });
+  function set(b,x,y){
+    b.style.translate=x+'px '+y+'px';
+    [].forEach.call(b.children,function(c){c.style.translate=x*.6+'px '+y*.6+'px'});
+  }
+  function reset(){if(cur){set(cur,0,0);cur=null}}
+  function move(e){
+    var best=null,d=1e9,bx=0,by=0;
+    document.querySelectorAll('.magnet').forEach(function(b){
+      var r=b.getBoundingClientRect();if(!r.width)return;
+      var o=(b.style.translate||'0 0').split(' '),
+          x=e.clientX-(r.left-(parseFloat(o[0])||0)+r.width/2),y=e.clientY-(r.top-(parseFloat(o[1])||0)+r.height/2);
+      if(Math.abs(x)<r.width/2+30&&Math.abs(y)<r.height/2+30&&Math.hypot(x,y)<d){best=b;d=Math.hypot(x,y);bx=x;by=y}
+    });
+    if(best!==cur)reset();
+    if(best){cur=best;set(best,Math.max(-10,Math.min(10,bx*.2)),Math.max(-8,Math.min(8,by*.35)))}
+  }
+  addEventListener('pointermove',move);addEventListener('pointerdown',move);
+  addEventListener('pointerup',function(){setTimeout(reset,220)});addEventListener('pointercancel',reset);
+  addEventListener('scroll',reset,{passive:true});
+})();
+</script>
+<script>
+/* Auto-logout: 15 min idle ke baad session khatam. Server (app.py) bhi same limit enforce karta hai. */
+(function(){
+  var IDLE_MS = 15 * 60 * 1000;   /* idle limit */
+  var PING_MS = 2 * 60 * 1000;    /* activity par server ko zinda rakhne ka gap */
+  var logoutLink = document.querySelector('a[href="/admin/logout"], a[href="/teacher/logout"]');
+  if (!logoutLink) return;        /* logged-out page par kuch nahi karna */
+  var LOGOUT = logoutLink.getAttribute('href');
+  var PING = LOGOUT.replace('/logout', '/keepalive');
+  var last = Date.now(), lastPing = Date.now(), done = false;
+
+  function kickOut(){
+    if (done) return;
+    done = true;
+    location.href = LOGOUT + '?reason=timeout';
+  }
+  function touch(){
+    if (done) return;
+    last = Date.now();
+    if (Date.now() - lastPing > PING_MS) {
+      lastPing = Date.now();
+      fetch(PING, {credentials: 'same-origin', cache: 'no-store'})
+        .then(function(r){ if (r.status === 401 || r.status === 403) kickOut(); })
+        .catch(function(){});
+    }
+  }
+  ['pointerdown', 'keydown', 'scroll', 'touchstart', 'input'].forEach(function(ev){
+    addEventListener(ev, touch, {passive: true});
+  });
+  /* Laptop sleep / background tab ho to bhi Date.now() se check hota hai */
+  setInterval(function(){ if (Date.now() - last > IDLE_MS) kickOut(); }, 15000);
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden && Date.now() - last > IDLE_MS) kickOut();
+  });
+  /* Back button se purana (cached) page aaye to server se dobara check ho */
+  addEventListener('pageshow', function(e){ if (e.persisted) location.reload(); });
 })();
 </script>
 </body>
