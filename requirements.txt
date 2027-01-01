@@ -3,6 +3,7 @@ Werkzeug
 Flask-WTF
 psycopg2-binary
 cryptography
+segno
 
 
 

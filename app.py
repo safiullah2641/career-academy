@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+import segno
 from flask import Flask, Response, jsonify, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, CSRFError
@@ -488,8 +489,17 @@ def home():
     finally:
         conn.close()
 
+    qr_code = None
+    if student:
+        lines = ["CAREER ACADEMY - RESULT", f"Name: {student['name']}", f"Roll No: {student['roll_no']}",
+                 f"Father: {student['father_name']}", f"Class: {student['program']}"]
+        if overall_pct is not None:
+            lines += [f"Percentage: {overall_pct}%", "Status: " + ("PASS" if overall_pct >= 33 else "FAIL")]
+        qr_code = segno.make("\n".join(lines), error="m", micro=False).png_data_uri(scale=5, border=4)
+
     return render_template(
         "index.html",
+        qr_code=qr_code,
         active_tab=active_tab,
         announcements=announcements,
         notes=notes,
@@ -1029,6 +1039,8 @@ def admin_portal():
             total=total,
             tests_count=len(tests),
             percentage=round(obtained / total * 100, 1) if total > 0 else 0,
+            tests=tests,
+            group=class_group(stu["program"]),
             weak_books=", ".join(weak) or "None",
         )
         student_reports.append(report)
@@ -1047,9 +1059,7 @@ def admin_portal():
     roll_by_program = {p: next_rolls[class_group(p)] for p in PROGRAMS}
 
     return render_template(
-        "admin.html",
-        needs_setup=False,
-        logged_in=True,
+        "admin_panel.html",
         roll_by_program=roll_by_program,
         top_students=top_students,
         student_reports=student_reports,
