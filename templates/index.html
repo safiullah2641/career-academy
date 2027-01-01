@@ -281,9 +281,10 @@ html body #result-card .rc-ribbon span{color:#fff!important}
                     {% else %}
                     <p class="rc-remarks">No test marks have been added yet.</p>
                     {% endif %}
+                    {% if qr_code %}<img class="rc-qr" src="{{ qr_code }}" alt="Student result QR code" style="display:block;width:150px;height:150px;margin:12px auto 0">{% endif %}
                     <div class="rc-foot">
                         <div class="rc-sign">Class Teacher</div>
-                                                <div></div>
+                        <div></div>
                         <div class="rc-sign">Principal</div>
                     </div>
                 </div>
