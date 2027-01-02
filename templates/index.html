@@ -281,7 +281,7 @@ html body #result-card .rc-ribbon span{color:#fff!important}
                     {% else %}
                     <p class="rc-remarks">No test marks have been added yet.</p>
                     {% endif %}
-                    {% if qr_code %}<img class="rc-qr" src="{{ qr_code }}" alt="Student result QR code" style="display:block;width:150px;height:150px;margin:12px auto 0">{% endif %}
+                    {% if qr_code %}<img class="rc-qr" src="{{ qr_code }}" alt="Student result QR code" style="display:block;width:240px;max-width:100%;height:auto;margin:16px auto 0">{% endif %}
                     <div class="rc-foot">
                         <div class="rc-sign">Class Teacher</div>
                         <div></div>
@@ -518,6 +518,14 @@ function rcDownload(){
   html2pdf().set({margin:8,filename:'result-card.pdf',html2canvas:{scale:3},jsPDF:{unit:'mm',format:'a5'}})
     .from(card).save().catch(function(){ window.print(); });
 }
+</script>
+<style>body.kb{padding-bottom:45vh!important}input,select,textarea{scroll-margin:90px}</style>
+<script>
+(()=>{let el;const sel='input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=submit]):not([type=button]),textarea,select';
+const lift=()=>{if(el&&document.activeElement===el)el.scrollIntoView({block:'center',behavior:'smooth'})};
+document.addEventListener('focusin',e=>{if(e.target.matches(sel)){el=e.target;document.body.classList.add('kb');setTimeout(lift,350)}});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement.matches(sel))document.body.classList.remove('kb')},100));
+window.visualViewport&&visualViewport.addEventListener('resize',lift)})();
 </script>
 </body>
 </html>

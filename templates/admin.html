@@ -658,5 +658,13 @@ mt-t{display:inline-block}.magnet>*{transition:translate .2s ease-out;pointer-ev
   addEventListener('scroll',reset,{passive:true});
 })();
 </script>
+<style>body.kb{padding-bottom:45vh!important}input,select,textarea{scroll-margin:90px}</style>
+<script>
+(()=>{let el;const sel='input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=submit]):not([type=button]),textarea,select';
+const lift=()=>{if(el&&document.activeElement===el)el.scrollIntoView({block:'center',behavior:'smooth'})};
+document.addEventListener('focusin',e=>{if(e.target.matches(sel)){el=e.target;document.body.classList.add('kb');setTimeout(lift,350)}});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement.matches(sel))document.body.classList.remove('kb')},100));
+window.visualViewport&&visualViewport.addEventListener('resize',lift)})();
+</script>
 </body>
 </html>
