@@ -79,6 +79,7 @@ PROGRAMS = [
 ]
 
 
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 NOTE_CLASSES = ["9th", "10th", "1st Year", "2nd Year", "ADP"]
 
 
@@ -216,6 +217,21 @@ def init_db():
             subject TEXT NOT NULL,
             title TEXT NOT NULL,
             link TEXT NOT NULL
+        )""")
+
+        c.execute("""CREATE TABLE IF NOT EXISTS admission_board (
+            adm_id INTEGER PRIMARY KEY,
+            status TEXT NOT NULL,
+            name TEXT NOT NULL,
+            program TEXT NOT NULL
+        )""")
+
+        c.execute("""CREATE TABLE IF NOT EXISTS timetable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            class_name TEXT NOT NULL,
+            day TEXT NOT NULL,
+            start_time TEXT NOT NULL,
+            subject TEXT NOT NULL
         )""")
 
         c.execute("""CREATE TABLE IF NOT EXISTS admissions (
@@ -856,6 +872,9 @@ def admin_portal():
                             "INSERT INTO students (roll_no, name, father_name, program, phone) VALUES (?, ?, ?, ?, ?)",
                             (rno, adm["student_name"], adm["father_name"], adm["program"], adm["phone"]),
                         )
+                        conn.execute("""INSERT INTO admission_board (adm_id, status, name, program) VALUES (?, ?, ?, ?)
+                        ON CONFLICT(adm_id) DO UPDATE SET status=excluded.status, name=excluded.name, program=excluded.program""",
+                        (adm["id"], "Admitted", adm["student_name"], adm["program"]))
                         conn.execute("DELETE FROM admissions WHERE id = ?", (adm_id,))
                         conn.commit()
                         flash(f"{adm['student_name']} has been approved. Roll #{rno}", "success")
@@ -1005,8 +1024,35 @@ def admin_portal():
                     conn.commit()
                     flash("Note deleted.", "success")
 
+            elif action == "move_admission":
+                aid = request.form.get("adm_id", "")
+                st = request.form.get("status", "")
+                adm = conn.execute("SELECT * FROM admissions WHERE id = ?", (aid,)).fetchone() if aid.isdigit() else None
+                if adm and st in ("New", "Contacted"):
+                    conn.execute("""INSERT INTO admission_board (adm_id, status, name, program) VALUES (?, ?, ?, ?)
+                    ON CONFLICT(adm_id) DO UPDATE SET status=excluded.status, name=excluded.name, program=excluded.program""",
+                    (adm["id"], st, adm["student_name"], adm["program"]))
+                    conn.commit()
+
+            elif action == "add_period":
+                f = [request.form.get(k, "").strip() for k in ("class_name", "day", "start_time", "subject")]
+                if f[0] in PROGRAMS and f[1] in DAYS and re.fullmatch(r"\d\d:\d\d", f[2]) and 0 < len(f[3]) <= 40:
+                    conn.execute("DELETE FROM timetable WHERE class_name = ? AND day = ? AND start_time = ?", tuple(f[:3]))
+                    conn.execute("INSERT INTO timetable (class_name, day, start_time, subject) VALUES (?, ?, ?, ?)", tuple(f))
+                    conn.commit()
+                    flash("Period saved.", "success")
+                else:
+                    flash("Fill all timetable fields.", "error")
+
+            elif action == "delete_period":
+                conn.execute("DELETE FROM timetable WHERE id = ?", (request.form.get("id", ""),))
+                conn.commit()
+
             return redirect(url_for("admin_portal"))
 
+        stages = {r["adm_id"]: r["status"] for r in conn.execute("SELECT * FROM admission_board").fetchall()}
+        admitted = conn.execute("SELECT * FROM admission_board WHERE status = 'Admitted' ORDER BY adm_id DESC LIMIT 20").fetchall()
+        periods = conn.execute("SELECT * FROM timetable ORDER BY start_time").fetchall()
         students = conn.execute("SELECT * FROM students ORDER BY roll_no").fetchall()
         all_tests = conn.execute("SELECT * FROM test_results ORDER BY id DESC").fetchall()
         teachers = conn.execute("SELECT id, username, name, subject FROM teachers ORDER BY id DESC").fetchall()
@@ -1058,8 +1104,30 @@ def admin_portal():
     student_reports.sort(key=lambda r: (order.index(r["group"]), r["roll_no"].zfill(8)))
     roll_by_program = {p: next_rolls[class_group(p)] for p in PROGRAMS}
 
+    timetable = {}
+    for p in periods:
+        timetable.setdefault(p["class_name"], {}).setdefault(p["start_time"], {})[p["day"]] = p
+    strength = {}
+    for r in student_reports:
+        strength[r["program"]] = strength.get(r["program"], 0) + 1
+    marked = [r["percentage"] for r in student_reports if r["total"] > 0]
+    grades = [sum(x >= 80 for x in marked), sum(60 <= x < 80 for x in marked), sum(x < 60 for x in marked)]
+
+    classes = {}
+    for r in student_reports:
+        if r["total"] > 0:
+            classes.setdefault(r["program"], []).append(r["percentage"])
+    class_avg = {k: round(sum(v) / len(v), 1) for k, v in classes.items()}
+
     return render_template(
         "admin_panel.html",
+        stages=stages,
+        admitted=admitted,
+        class_avg=class_avg,
+        timetable=timetable,
+        days=DAYS,
+        strength=strength,
+        grades=grades,
         roll_by_program=roll_by_program,
         top_students=top_students,
         student_reports=student_reports,
